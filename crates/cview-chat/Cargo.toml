@@ -1,0 +1,23 @@
+[package]
+name = "cview-chat"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cview-core = { path = "../cview-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tokio-tungstenite.workspace = true
+# 채팅 WebSocket TLS 설정을 프로세스에 하나만 만든다(websocket.rs tls_connector) — tokio-tungstenite 가 이미 쓰는 버전.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+futures-util.workspace = true
+url.workspace = true
+rand.workspace = true
+regex.workspace = true

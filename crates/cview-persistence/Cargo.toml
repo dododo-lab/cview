@@ -1,0 +1,30 @@
+[package]
+name = "cview-persistence"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cview-core = { path = "../cview-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+# bundled: SQLite 를 함께 빌드(0.44 = SQLite 3.55). cache: prepare_cached 의 문장 캐시 — 0.38 부터 선택 기능이라 명시한다.
+rusqlite = { version = "0.44", features = ["bundled", "backup", "cache"] }
+sha2 = "0.10"
+base64 = "0.22"
+
+# 남은 공간 확인(statvfs, store_backup.rs)에만 쓴다 — Windows 에서는 쓰지 않는다.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+chrono-tz = "0.10"
+tokio = { workspace = true, features = ["full", "test-util"] }

@@ -1,0 +1,1736 @@
+/* 멀티라이브 — 패인 그리드 + 선택 패인 채팅 (원본 MultiLiveView). */
+
+/* 바깥 여백은 좁게 — 영상·채팅이 창을 더 쓰게(사용자 요청 2026-10-21). */
+.page-multilive { display: flex; flex-direction: column; overflow: hidden; padding: var(--sp-sm) var(--sp-sm) var(--sp-sm); }
+.page-multilive[hidden] { display: none; }
+.ml-header { flex: none; gap: var(--sp-sm); }
+/* 머리줄 — 공통 .page-header 는 넓은 페이지 여백(24·32px)을 음수 margin 으로 되돌리는데, 여기 여백은 8px 라
+   위 패딩 16px 가 화면 밖으로 잘려 내용이 위로 붙었다. 페이지 여백만큼만 되돌리고 위아래 8px 로 가운데에 둔다.
+   아래 여백은 빼고 .ml-body 의 8px 만 — 영상 위 간격을 좌우(8px)와 같게(사용자 요청 2026-10-22).
+   이 페이지는 스크롤하지 않으니 sticky 는 끈다(top 0 sticky 면 머리줄이 8px 내려와 영상에 붙는다). */
+.page-multilive .ml-header { position: relative; top: auto; margin: calc(-1 * var(--sp-sm)) calc(-1 * var(--sp-sm)) 0; padding: var(--sp-sm); }
+/* 쌓임 — 공통 .page-header(z 5)가 쌓임 맥락을 만들어 ⋯ 메뉴가 그 안에 갇혔다. 본문의 채팅 구분선(z 6)·오버레이 채팅(z 6)·
+   채널 추가 사이드바(z 30) 밑으로 깔리고 구분선 띠가 메뉴 클릭까지 가로챘다 — 머리줄을 그 위로 올린다.
+   접힘 기준은 뷰포트가 아니라 머리줄 폭(사이드바·채팅을 뺀 실제 폭) — 아래 @container ml-header. */
+.page-multilive .ml-header { z-index: 35; container: ml-header / inline-size; }
+/* 이 머리줄도 스크롤하지 않는다(위) — 공통 .page-header 의 배경 블러는 재생 내내 GPU 배경 판만 잡았다(메모리 2026-11-24). */
+.page-multilive .ml-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ml-header .btn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+
+.ml-body { flex: 1; min-height: 0; display: flex; gap: 0; margin-top: var(--sp-sm); position: relative; }
+/* 무대 칸 — 무대(.ml-stage)와 그 아래 단독 보기 채널 정보(.ml-watch-info)를 세로로 쌓는다. 채팅 옆 간격은 이 칸이 갖는다. */
+.ml-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; margin-right: 4px; }
+.ml-main > .ml-stage { min-height: 0; }
+.ml-chat { border-radius: var(--radius-lg); border: 0; overflow: hidden; }
+
+/* 무대 — 세션 수별 격자. 패인 위치는 order 로만 바꾼다(iframe 을 옮기지 않는다). */
+.ml-stage {
+  flex: 1; min-width: 0; position: relative; display: grid; gap: 6px;
+  grid-template: 1fr / 1fr; grid-auto-flow: dense;
+}
+.ml-stage.ml-n2 { grid-template: 1fr / 1fr 1fr; }
+/* 2분할 — 무대가 세로로 길면 위아래로 쌓는다(multilive.js 가 16:9 영상이 더 크게 들어가는 쪽을 고른다).
+   좌우로만 나누면 1280 창에서 칸의 74% 가 검은 띠였다. */
+.ml-stage.ml-n2.ml-stack { grid-template: 1fr 1fr / 1fr; }
+.ml-stage.ml-n3 { grid-template: 1fr 1fr / 2fr 1fr; }
+.ml-stage.ml-n3 .ml-pane.ml-first { grid-row: span 2; }
+.ml-stage.ml-n4 { grid-template: 1fr 1fr / 1fr 1fr; }
+/* 포커스 — 메인 위치·비율은 focus-layout.js 가 grid 템플릿과 패인 위치로 정한다. */
+.ml-stage.ml-focus { grid-auto-rows: auto; }
+
+/* 메인 왼쪽·오른쪽 포커스 — 메인 영상은 폭에 맞는 16:9 높이로 위에 붙이고, 아래 남는 칸에 메인 채널 정보(라이브 단독 보기와
+   같은 카드·탭)를 둔다. 높이·열은 multilive.js syncFocusInfo 가 정한다(남는 칸이 낮으면 has-info 없이 예전 배치). */
+.ml-stage.ml-focus.has-info .ml-pane.ml-first { align-self: start; height: min(100%, var(--ml-focus-video-h)); }
+.ml-focus-info {
+  /* 실제 트랙에서 영상과 간격을 뺀 만큼만 사용한다. */
+  grid-row: 1 / -1; align-self: end; height: max(0px, calc(100% - var(--ml-focus-video-h) - 6px));
+  min-width: 0; min-height: 0; padding: 0 2px; --mwi-gap: 12px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  /* 좁은 칸 접기(.mwi-btn 글자·팔로워)는 @container ml-main 을 따른다 — 이 칸이 그 기준 폭이 되게 같은 이름을 준다. */
+  container: ml-main / inline-size;
+}
+.ml-focus-info[hidden], .ml-stage:not(.has-info) .ml-focus-info { display: none; }
+.ml-focus-info > :last-child { margin-bottom: var(--sp-lg); }
+.ml-focus-info .mwi-tabbar { margin-top: var(--sp-md); }
+/* 낮은 칸(96~139px, focus-layout.js focusInfoDensity) — 이름·제목 한 줄·지표가 스크롤 없이 보이게 카드를 줄인다. 탭과 본문은 내려서 본다. */
+.ml-focus-info[data-density="compact"] .mwi-hero { align-items: center; gap: 12px; padding: 7px 12px 7px 10px; }
+.ml-focus-info[data-density="compact"] .mwi-avatar { width: 42px; height: 42px; }
+.ml-focus-info[data-density="compact"] .mwi-id { gap: 2px; }
+.ml-focus-info[data-density="compact"] .mwi-name { flex-wrap: nowrap; }
+.ml-focus-info[data-density="compact"] .mwi-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.ml-focus-info[data-density="compact"] .mwi-meta { flex-wrap: nowrap; overflow: hidden; margin-top: 0; }
+.ml-focus-info[data-density="compact"] .mwi-actions { display: flex; flex-direction: row; gap: 4px; }
+.ml-focus-info[data-density="compact"] .mwi-actions .mwi-btn { width: 32px; height: 32px; padding: 0; }
+.ml-focus-info[data-density="compact"] .mwi-actions .mwi-btn[hidden] { display: none; }
+.ml-focus-info[data-density="compact"] .mwi-actions .mwi-btn > span { display: none; }
+.ml-focus-info[data-density="compact"] .mwi-tabbar { margin-top: var(--sp-xs, 4px); }
+
+/* 메인 크기 구분선 */
+.ml-divider { position: absolute; z-index: 4; border-radius: var(--radius-xxs); touch-action: none; }
+.ml-divider[hidden] { display: none; }
+/* 패인 ⚙/⋯ 메뉴가 열리면 그 패인을 분할선(z 4) 위로 — 패인 안 z 는 패인(container) 밖과 겨루지 못해 메뉴가 선 밑에 깔렸다 */
+/* [55차 C] 닫힌 메뉴의 퇴장 복제(.exit-ghost)는 빼고 — 복제가 사라질 때까지 패인이 분할선 위에 남아 그 가장자리를 끌 수 없었다(감사 1634-CSS01). */
+.ml-stage > .ml-pane:has(.ml-pane-menu:not([hidden], .exit-ghost)) { z-index: 5; }
+.ml-divider.vertical { top: 0; bottom: 0; width: 8px; cursor: col-resize; }
+.ml-divider.horizontal { left: 0; right: 0; height: 8px; cursor: row-resize; }
+.ml-divider::after {
+  content: ""; position: absolute; border-radius: 3px; background: var(--primary); opacity: 0;
+  transition: opacity 0.15s var(--ease-out);
+}
+.ml-divider.vertical::after { left: 3px; top: 30%; bottom: 30%; width: 2px; }
+.ml-divider.horizontal::after { top: 3px; left: 30%; right: 30%; height: 2px; }
+.ml-divider:hover::after, .ml-stage.resizing .ml-divider::after, .ml-divider:focus-visible::after { opacity: 1; }
+.ml-divider:focus-visible::after { background: var(--primary-text); }
+.ml-divider:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.ml-stage.resizing, .ml-stage.resizing * { user-select: none; }
+.ml-stage.resizing iframe { pointer-events: none; }
+
+/* 포커스 설정 */
+.ml-focus-controls { display: inline-flex; align-items: center; gap: var(--sp-sm); }
+.ml-focus-controls[hidden] { display: none; }
+.segmented .seg.icon { padding: 5px 8px; }
+.segmented .seg.icon svg { width: 16px; height: 16px; }
+.ml-ratio { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-footnote); color: var(--text-secondary); }
+.ml-ratio input { width: 110px; accent-color: var(--primary); }
+.ml-ratio output { min-width: 34px; font-variant-numeric: tabular-nums; color: var(--text-primary); font-weight: 600; }
+
+.ml-empty { grid-column: 1 / -1; grid-row: 1 / -1; padding: var(--sp-xl); } /* 모양은 .empty.lg.boxed */
+.ml-empty .btn { margin-top: var(--sp-sm); }
+/* 빈 화면 채널 추가 — + 아이콘에 크기가 없어 단추가 큰 + 아래 글자가 놓인 네모가 됐다. 머리줄처럼 한 줄(+ 채널 추가)로.
+   .ch-add 열림(× 로 45° 회전·옅은 칩)과 한 묶음이다 — 이 두 줄만 지우면 서랍이 열릴 때 큰 칩 안에 큰 × 가 생긴다.
+   예전 모양으로 돌리려면 multilive.js 의 빈 화면 단추에서 ch-add 도 함께 뺀다(그러면 그 단추 호버는 예전 방식). */
+.ml-empty .ch-add { display: inline-flex; align-items: center; gap: 6px; }
+.ml-empty .ch-add svg { width: 16px; height: 16px; flex: none; }
+/* 한국어 안내문은 어절 중간에서 꺾지 않는다 */
+.ml-addbar-notice, .ml-addbar-list .empty { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 패인 — 치지직처럼 무대는 테마와 상관없이 검정(위·아래 막대·상태 글자는 아래 on-media 토큰). */
+.ml-pane {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--radius-md);
+  background: #000;
+}
+.ml-pane[hidden] { display: none; }
+.ml-pane iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.ml-pane-hit { position: absolute; inset: 0; cursor: pointer; }
+
+/* 상태(불러오는 중·종료·오류) — 늘 검은 영상 위라 글자는 두 테마 모두 밝게(라이트 --text-secondary 는 2.5:1 이었다).
+   다시 연결 단추만 마우스를 받는다 — 나머지는 아래 패인 클릭(선택)을 막지 않는다. */
+.ml-pane-state {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--sp-sm); color: var(--text-on-media-muted, rgba(255, 255, 255, 0.72)); font-size: var(--fs-caption); pointer-events: none;
+  background: rgba(0, 0, 0, 0.6); text-align: center; padding: 0 12px; word-break: keep-all; overflow-wrap: anywhere;
+}
+/* 글자가 밝은 영상(흰 장면) 위에서도 4.5:1 이 넘게 — 35% 판에 72% 흰 글자는 1.9:1 이었다. 고를 것이 있는 판은 '방송 종료' 판만큼 어둡게. */
+.ml-state-text { color: var(--text-on-media, #fff); font-weight: 600; }
+.ml-pane-state:is(.slow, .resume-held) { background: rgba(0, 0, 0, 0.72); }
+.ml-pane-state[hidden] { display: none; }
+.ml-pane-state.error { background: rgba(0, 0, 0, .78); color: var(--text-on-media, #fff); }
+.ml-pane-state.error .ml-state-text { max-width: min(100%, 38ch); line-height: 1.45; text-wrap: balance; }
+:is(.ml-pane-state.error, .ml-pane-state.resume-held) .ml-state-retry[data-ml="retry"] {
+  background: var(--media-accent); color: var(--on-media-accent); border-radius: var(--radius-pill); padding-inline: 15px; box-shadow: none;
+}
+:is(.ml-pane-state.error, .ml-pane-state.resume-held) .ml-state-retry[data-ml="retry"]:hover:not(:disabled) { background: color-mix(in srgb, var(--media-accent) 84%, #fff); }
+/* 오류·이어 보기의 그림 — 멀티라이브의 넉넉한 칸에만 */
+.ml-state-mark { display: none; flex: none; width: 30px; height: 30px; color: var(--text-on-media-muted, rgba(255, 255, 255, 0.72)); }
+.ml-state-mark path { display: none; }
+@container (min-width: 300px) {
+  .page-multilive:not(.as-watch) :is(.ml-pane-state.error, .ml-pane-state.resume-held) > .ml-state-mark { display: block; }
+}
+.ml-pane-state.error .mark-error, .ml-pane-state.resume-held .mark-resume { display: block; }
+/* 기다리면 되는지, 직접 눌러야 하는지 한 줄 */
+.ml-state-note { max-width: min(100%, 38ch); font-size: var(--fs-footnote); line-height: 1.45; color: var(--text-on-media-muted, rgba(255, 255, 255, 0.72)); }
+.ml-state-note[hidden] { display: none; }
+@container (max-width: 200px) { .ml-state-note { display: none; } }
+.ml-state-retry {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: var(--radius-ms);
+  background: var(--control-on-media, rgba(255, 255, 255, 0.14)); color: var(--text-on-media, #fff); font: inherit; font-size: var(--fs-footnote); font-weight: 700; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  /* [55차 C] 누름 배율(motion.css :active scale .96)도 — 배경만 적어 둬 눌렀다 뗄 때 크기가 툭 바뀌었다(감사 1451-CSS03). */
+  transition: background .15s ease, scale .32s var(--ease-spring);
+}
+.ml-state-retry:active:not(:disabled) { transition-duration: .15s, var(--dur-1); }
+.ml-state-retry[hidden] { display: none; }
+.ml-state-retry svg { width: 14px; height: 14px; }
+.ml-state-retry:hover { background: rgba(255, 255, 255, 0.26); }
+.ml-state-retry:focus-visible { outline: 2px solid var(--text-on-media, #fff); outline-offset: 2px; }
+.ml-state-retry:disabled { opacity: .6; cursor: progress; }
+/* 다시 연결·지난 다시보기 — 나란히, 좁은 패인에선 줄을 바꾼다 */
+.ml-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-sm); }
+/* 낮은 영상(안내 자리 150px 아래) — 그림·덧붙임을 걷고 글은 두 줄까지, 좁으면 지난 다시보기는 그림만. 예전엔 안내와 단추가 영상 위아래로
+   잘려 누를 수 없었다. 폭으로만 가르면 채널 셋인 시네마의 넓고 낮은 보조 칸이 빠진다. */
+.page-multilive:not(.as-watch) .ml-cards > .ml-pane:not([data-ml-chrome]) > .ml-pane-state { container: ml-state / size; }
+@container (max-width: 259.98px) { /* 위 28px 은 가리키면 나타나는 옮기기·더 보기·닫기의 자리 */
+  .page-multilive:not(.as-watch) .ml-cards > .ml-pane:not([data-ml-chrome]) > .ml-pane-state { gap: 5px; padding: 28px 8px 4px; }
+}
+/* 채널 칸이 없는 칸은 왼쪽 아래 이름표(30px)가 늘 떠 있다 — 단추를 덮지 않게 그 자리를 비운다 */
+.page-multilive:not(.as-watch) .ml-cards > .ml-pane:not([data-ml-chrome], [data-deck]) > .ml-pane-state { padding-bottom: 42px; }
+@container ml-state (max-height: 150px) {
+  .page-multilive:not(.as-watch) .ml-pane > .ml-pane-state > :is(.stream-ended-art, .ml-state-mark, .ml-state-note) { display: none; }
+  .page-multilive:not(.as-watch) .ml-pane > .ml-pane-state.slow > .spinner { display: none; }
+  .page-multilive:not(.as-watch) .ml-pane > .ml-pane-state > .ml-state-text {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font-size: var(--fs-tiny); line-height: 1.3;
+  }
+  .page-multilive:not(.as-watch) .ml-pane > .ml-pane-state > .ml-state-actions { flex: none; flex-wrap: nowrap; gap: 6px; }
+  .page-multilive:not(.as-watch) .ml-pane > .ml-pane-state .ml-state-retry { height: 24px; padding: 0 9px; white-space: nowrap; }
+}
+@container ml-state (max-height: 150px) and (max-width: 235.98px) {
+  .page-multilive:not(.as-watch) .ml-pane > .ml-pane-state .ml-state-vod { justify-content: center; width: 28px; padding: 0; gap: 0; font-size: 0; }
+}
+/* 막대를 띄운 낮은 칸(ml-cards.js LOW_STATE_H, 127px 까지) — 안내 한 줄과 단추를 나란히 위에 두고 아래 30px 은 이름표 자리로 비운다 */
+.page-multilive:not(.as-watch) .ml-cards > .ml-pane[data-low]:not([data-ml-chrome], :fullscreen) > .ml-pane-state { flex-direction: row; gap: 6px; padding: 4px 8px 36px; }
+.page-multilive:not(.as-watch) .ml-cards > .ml-pane[data-low]:not([data-ml-chrome], :fullscreen) > .ml-pane-state > .spinner { display: none; }
+.page-multilive:not(.as-watch) .ml-cards > .ml-pane[data-low]:not([data-ml-chrome], :fullscreen) > .ml-pane-state > .ml-state-text { flex: 0 1 auto; min-width: 0; -webkit-line-clamp: 1; word-break: break-all; }
+
+/* 채널 추가 */
+/* 채널 추가 사이드바(멀티라이브·단독 보기·멀티채팅) — 오른쪽 채팅 자리 위로 미끄러져 나온다(ml-add-drawer.js). 무대는 가리지 않는다.
+   2026-12-26 개편: 줄마다 상태를 그린다 — 추가함(민트 면 + 왼쪽 바 + '시청 중' 배지 + 채운 ✓), 추가할 수 있음(기본 면 + 테두리 +),
+   자리 없음(점선 자물쇠). 색은 아래 --add-* 만 쓴다(다크가 기본).
+   모션: 열 때만 줄이 차례로 떠오르고(.entering), 추가하면 체크가 톡(.just-added). 모션 줄이기면 끝 상태로 바로. */
+.ml-addbar {
+  --add-base: #101115; --add-panel: #1b1d22; --add-card: #24272e; --add-ink: #f5f6f8; --add-sub: #c1c7d1; --add-edge: #393e48; --add-ui: #919baa;
+  --add-tint: #153b34; --add-check: #00ffa3; --add-key: #00dc8e; --add-on-check: #032116; --add-hover: #34414a; --add-empty: #414753;
+  --add-warn: #ffc073; --add-amber: #432e1b; --add-red: #ff909b; --add-danger: #52232f;
+  container: addbar / size; /* 높이는 위아래 자리가 정한다(top·bottom 0) — 낮은 창 접기도 서랍 크기로 */
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 30; width: min(var(--ml-addbar-w, 360px), 100%);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--add-panel); color: var(--add-ink);
+  border: 1px solid var(--add-edge); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
+  transform: translateX(calc(100% + 16px)); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform .16s var(--ease-out), opacity .14s ease, visibility 0s linear .16s;
+}
+:root[data-theme="light"] .ml-addbar {
+  --add-base: #eef1f5; --add-panel: #fff; --add-card: #f6f8fa; --add-ink: #171c25; --add-sub: #505b6a; --add-edge: #dce1e7; --add-ui: #737e8b;
+  --add-tint: #dff8ef; --add-check: #007452; --add-key: #007a55; --add-on-check: #fff; --add-hover: #dce8ed; --add-empty: #dbe2ea;
+  --add-warn: #864100; --add-amber: #fff1d9; --add-red: #b11130; --add-danger: #ffe6eb;
+}
+@media (prefers-color-scheme: light) { /* 위 라이트 값과 같게 둔다 */
+  :root[data-theme="system"] .ml-addbar {
+    --add-base: #eef1f5; --add-panel: #fff; --add-card: #f6f8fa; --add-ink: #171c25; --add-sub: #505b6a; --add-edge: #dce1e7; --add-ui: #737e8b;
+    --add-tint: #dff8ef; --add-check: #007452; --add-key: #007a55; --add-on-check: #fff; --add-hover: #dce8ed; --add-empty: #dbe2ea;
+    --add-warn: #864100; --add-amber: #fff1d9; --add-red: #b11130; --add-danger: #ffe6eb;
+  }
+}
+.ml-addbar.open { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform .16s var(--ease-out), opacity .14s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .ml-addbar, .ml-addbar.open { transition: none; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .ml-addbar { transition: none; }
+}
+
+/* 머리 — 제목과 '2 / 6' 알약, 그 아래 자리 칸 */
+.ml-addbar-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 14px 13px 8px 18px; }
+.ml-addbar-titles { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ml-addbar-head strong { font-size: var(--fs-headline); font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; white-space: nowrap; }
+.ml-addbar-count { position: relative; flex: none; padding: 4px 10px; border-radius: var(--radius-pill); font-size: var(--fs-caption); line-height: 16px; color: var(--primary-text); background: var(--add-tint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ml-addbar-count b { font-weight: 700; }
+.ml-addbar-count > span { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 남은 자리 — 낭독기에만 */
+.ml-addbar.is-full .ml-addbar-count { color: var(--add-warn); background: var(--add-amber); }
+.ml-addbar-head .ml-tb-icon { width: 32px; height: 32px; color: var(--add-sub); }
+.ml-addbar-head .ml-tb-icon:hover { background: var(--add-hover); color: var(--add-ink); }
+.ml-addbar-refresh.spinning svg { animation: spin .8s linear infinite; }
+/* [38차 D05] 닫힌 서랍(받는 중에 닫음)의 스켈레톤 맥박·새로고침 회전은 멈춘다 — visibility: hidden 이어도 반복 애니메이션은 계속 돌았다.
+   받기는 이어지고, 응답 전에 다시 열면 .open 으로 되살아난다. */
+.ml-addbar:not(.open) :is(.sk, .ml-addbar-refresh.spinning svg) { animation: none; }
+.ml-addbar-refresh[aria-disabled="true"] { cursor: default; opacity: .5; }
+.ml-addbar:is(:focus, :focus-visible) { outline: none; } /* 빈 곳을 눌렀을 때 초점을 받는 자리일 뿐 — 테두리는 안의 조작 칸이 그린다 */
+/* [88차] 자리 칸 — 지금 보는 채널의 프로필(누르면 뺀다)과 빈 칸. 자리가 많으면(라이브 최대 20) 한 줄에서 가로로 민다. */
+.ml-addbar-slots { --slot: 38px; position: relative; flex: none; display: flex; justify-content: space-between; gap: 10px; padding: 7px 20px 17px; overflow: auto hidden; scroll-padding: 7px; scrollbar-width: none; }
+.ml-addbar-slots::-webkit-scrollbar { display: none; }
+.ml-addbar-slots.many { --slot: 28px; }
+.ml-addbar-slots:empty { display: none; }
+.ml-addbar-slots > * { flex: none; width: var(--slot); height: var(--slot); border-radius: 50%; }
+.ml-addbar-slots i { display: grid; place-items: center; background: var(--add-empty); border: 1.5px dashed var(--add-sub); }
+.ml-addbar-slots i.on { border: 1.5px solid var(--primary-text); background: var(--add-tint); }
+.ml-addbar-slots i .spinner { --s: 16px; }
+.ml-addslot { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: var(--add-empty); color: var(--add-ink); cursor: pointer; box-shadow: 0 0 0 2px var(--add-panel), 0 0 0 4px var(--primary-text); transition: box-shadow var(--dur-2) var(--ease-out); }
+.ml-addslot:disabled { opacity: 1; }
+.ml-addslot img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.ml-addslot b { font-size: var(--fs-caption); font-weight: 700; }
+.ml-addbar-slots.full .ml-addslot { box-shadow: 0 0 0 2px var(--add-panel), 0 0 0 4px var(--add-warn); }
+.ml-addslot-x { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #930f2b; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
+.ml-addslot-x svg { width: 16px; height: 16px; }
+.ml-addslot:is(:hover, :focus-visible):not(:disabled) .ml-addslot-x { opacity: 1; }
+.ml-addbar-slots .ml-addslot:is(:hover, :focus-visible):not(:disabled) { box-shadow: 0 0 0 2px var(--add-panel), 0 0 0 4px var(--add-red); }
+.ml-addslot:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 5px; }
+.ml-addslot.slot-in { animation: mo-pop .36s var(--ease-spring) backwards; }
+.ml-addbar-notice { flex: none; margin: 0 16px 10px; padding: 9px; border-radius: var(--radius-sm); font-size: var(--fs-footnote); font-weight: 650; line-height: 17px; text-align: center; color: var(--add-warn); background: var(--add-amber); }
+.ml-addbar-notice[hidden] { display: none; }
+
+/* 찾기 · 출처(개수) · 정렬 */
+.ml-addbar-tools { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+.ml-addbar-search {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px;
+  background: var(--add-base); border: 1px solid var(--add-ui); color: var(--add-sub);
+}
+.ml-addbar-search:focus-within { outline: 2px solid var(--primary-text); outline-offset: 1px; }
+.ml-addbar-search svg { width: 17px; height: 17px; flex: none; }
+.ml-addbar-search input:focus, .ml-addbar-search input:focus-visible { outline: none; box-shadow: none; }
+.ml-addbar-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--add-ink); font: inherit; font-size: var(--fs-body); padding: 0; }
+.ml-addbar-search input::placeholder { color: var(--add-sub); opacity: 1; }
+.ml-addbar-search input::-webkit-search-cancel-button { display: none; } /* 지우기 단추는 .ml-addbar-clear 하나 — WebKit 은 제 것을 함께 그렸다 */
+.ml-addbar-clear { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-right: -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--add-sub); cursor: pointer; }
+.ml-addbar-clear[hidden] { display: none; }
+.ml-addbar-clear:hover { background: var(--add-hover); color: var(--add-ink); }
+.ml-addbar-clear:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -1px; }
+.ml-addbar-search .ml-addbar-clear svg { width: 14px; height: 14px; }
+.ml-addbar .ml-addbar-source { --glider-bg: var(--add-panel); display: flex; min-width: 0; border-color: transparent; background: var(--add-base); }
+.ml-addbar-source .seg { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 30px; padding: 0 4px; color: var(--add-ink); white-space: nowrap; }
+.ml-addbar .ml-addbar-source .seg:hover { color: var(--primary-text); }
+.ml-addbar .ml-addbar-source .seg.active { color: var(--primary-text); font-weight: 700; }
+.ml-addbar .ml-addbar-source:not(.has-glider) .seg.active { background: var(--add-panel); }
+.ml-src-n { font-size: var(--fs-tiny); font-weight: 500; font-variant-numeric: tabular-nums; color: inherit; }
+.ml-src-n:not(:empty)::before { content: "("; }
+.ml-src-n:not(:empty)::after { content: ")"; }
+.ml-src-n:empty { display: none; }
+/* 목록 머리 — 몇 개인지·언제 받았는지와 정렬 */
+.ml-addbar-row { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 16px; font-size: var(--fs-footnote); color: var(--add-sub); }
+.ml-addbar-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-addbar-sort { flex: none; margin-left: auto; max-width: 140px; }
+.ml-addbar .ml-addbar-row select.select.ml-addbar-sort { height: 28px; min-height: 0; padding-top: 0; padding-bottom: 0; border-color: transparent; background-color: transparent; box-shadow: none; font-size: var(--fs-footnote); font-weight: 600; color: var(--add-ink); }
+.ml-addbar .ml-addbar-row select.select.ml-addbar-sort:hover { background-color: var(--add-hover); }
+.ml-addbar-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 2px 10px 8px; outline: 0; scroll-padding: 6px; }
+.ml-addbar-list .empty { padding: 44px 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--add-ink); }
+.ml-addbar-list .empty span { font-size: var(--fs-footnote); color: var(--add-sub); }
+.ml-addbar-list .empty .btn { margin-top: 4px; }
+.ml-addbar-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border-top: 1px solid var(--add-edge); font-size: var(--fs-tiny); color: var(--add-sub); }
+.ml-addbar-keys { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ml-addbar-keys kbd { font: inherit; font-weight: 600; min-width: 18px; padding: 1px 4px; border-radius: var(--radius-xxs); text-align: center; color: var(--add-sub); border: 1px solid var(--add-ui); }
+.ml-addbar-keys kbd:not(:first-child) { margin-left: 6px; }
+
+/* 한 줄 = [열기(썸네일·이름) | +]. 열기는 라이브로 보기, + 는 추가. 높이·간격은 가득 차도 같다 — 추가하는 순간 포인터 아래 줄이 밀리지 않게. */
+.ml-addrow { position: relative; display: flex; align-items: center; gap: 8px; min-height: 82px; padding: 0 10px; border-radius: 11px; overflow: hidden; background: var(--add-card); }
+.ml-addrow + .ml-addrow { margin-top: 5px; }
+.ml-addrow:not(.added):is(:hover, :focus-within) { background: var(--add-hover); }
+.ml-addrow.added { background: var(--add-tint); }
+.ml-addrow.added::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--add-check); pointer-events: none; }
+.ml-addrow.added:is(:hover, :focus-within) { box-shadow: inset 0 0 0 1px var(--primary-text); }
+.ml-addrow-open {
+  flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 11px; padding: 8px 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ml-addrow-open:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.ml-addrow-open:disabled { cursor: default; opacity: 1; }
+.ml-addrow-open:hover:not(:disabled) .ml-addrow-name .ellipsis { text-decoration: underline; text-underline-offset: 2px; }
+
+.ml-addrow-thumb { position: relative; width: 116px; aspect-ratio: 16 / 9; flex: none; border-radius: 7px; overflow: hidden; background: var(--add-base); }
+.ml-addrow-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease-out), opacity .3s ease; }
+/* 추가한 줄 — 그림만 가라앉힌다. 글자·배지는 흐리지 않는다(대비). opacity 는 받기 페이드(motion.css)의 것이라 건드리지 않는다. */
+.ml-addrow.added .ml-addrow-thumb img { filter: brightness(.76) saturate(.78); }
+.ml-addrow-open:hover:not(:disabled) .ml-addrow-thumb img { transform: scale(1.05); }
+/* 썸네일이 오지 않은 방송(팔로잉 목록 일부) — 흐린 프로필 위에 프로필을 가운데로 */
+.ml-addrow-thumb.no-thumb { background: radial-gradient(circle at 50% 40%, var(--add-tint), var(--add-base)); }
+.ml-addrow .ml-addrow-thumb img.ml-addrow-ph-bg { position: absolute; inset: -20%; width: 140%; height: 140%; filter: blur(14px) saturate(1.2); opacity: 0.55; }
+.ml-addrow-thumb img.ml-addrow-ph { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.3); }
+.ml-addrow-open:hover:not(:disabled) .ml-addrow-thumb.no-thumb img { transform: none; }
+.ml-addrow-thumb > span { position: absolute; left: 4px; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 8px); padding: 0 5px; border-radius: var(--radius-xxs); font-size: var(--fs-micro); font-weight: 700; line-height: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #fff; background: #0a0d14ed; }
+.ml-addrow-thumb > .ml-addrow-viewers { bottom: 4px; }
+.ml-addrow-viewers .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #ff5063; }
+.ml-addrow-thumb > .ml-addrow-state { bottom: 4px; font-size: var(--fs-tiny); line-height: 19px; color: #03140d; background: #00ffa3; }
+.ml-addrow-state svg { width: 13px; height: 13px; stroke-width: 3; }
+.ml-addrow-thumb > .ml-addrow-adult { top: 4px; background: #c62240; }
+
+.ml-addrow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ml-addrow-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 700; font-size: var(--fs-callout); line-height: 20px; }
+.ml-addrow-name .ellipsis { min-width: 0; }
+.ml-addrow-avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--add-base); }
+/* 프로필이 없을 때 — 이름 첫 글자 */
+.ml-addrow-initial { display: inline-grid; place-items: center; font-size: var(--fs-micro); font-weight: 700; line-height: 1; color: var(--add-sub); }
+.ml-addrow-thumb b.ml-addrow-initial { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; border-radius: 50%; translate: -50% -50%; font-size: var(--fs-caption); color: var(--add-ink); background: var(--add-card); box-shadow: 0 0 0 2px var(--add-edge); }
+.ml-addrow-tag { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--add-red); }
+.ml-addrow-tag svg { width: 13px; height: 13px; }
+.ml-addrow-title {
+  color: var(--add-sub); font-size: var(--fs-caption); line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+}
+/* 꼬리표 줄 — (추가됨) 카테고리 · 방송 시간(추가한 줄은 시청자 수). 모자라면 다음 줄로 넘긴다. 사이 점은 칸마다 왼쪽 여백에 그리고
+   줄 머리의 여백은 잘라 낸다 — 넘어간 칸 앞에 점이 남지 않는다. */
+.ml-addrow-meta { display: flex; flex-wrap: wrap; min-width: 0; margin-left: -8px; clip-path: inset(0 0 0 8px); font-size: var(--fs-tiny); line-height: 16px; color: var(--add-sub); font-variant-numeric: tabular-nums; }
+.ml-addrow-meta > * { position: relative; min-width: 0; padding-left: 8px; overflow-wrap: anywhere; }
+.ml-addrow-meta > :not(.ml-addrow-added) + *::before { content: ""; position: absolute; left: 3px; top: 7px; width: 2px; height: 2px; border-radius: 50%; background: currentColor; }
+.ml-addrow-added { flex: none; font-weight: 700; color: var(--primary-text); }
+.ml-addrow-meta > :is(.ml-addrow-uptime, .ml-addrow-viewers) { flex: none; white-space: nowrap; }
+
+.ml-addrow-act {
+  flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--add-ui); border-radius: 11px;
+  background: transparent; color: var(--add-ink); cursor: pointer;
+}
+.ml-addrow-act svg { width: 20px; height: 20px; }
+.ml-addrow-act .spinner { --s: 18px; }
+.ml-addrow-act { transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
+.ml-addrow-act:disabled { cursor: default; opacity: 1; }
+/* 줄에 올리면 + 가 먼저 브랜드색을 띤다 — 이 줄의 동작이 + 임을 미리 보여 준다. */
+:where(.ml-addrow:is(:hover, :focus-within):not(.added):not(.full)) .ml-addrow-act:not(:disabled) { color: var(--primary-text); background: var(--add-tint); border-color: var(--add-key); } /* 테두리는 글자색과 조금 다르게 — 같으면 색 계산이 깨진 것과 구별되지 않는다(primary-button-hover PB08) */
+/* 단추에 올리면 브랜드색으로 채워진다. 빛(윗빛·테두리 안쪽 빛·턱)은 motion.css "primary 단추 — 빛을 받는 키" */
+.ml-addrow .ml-addrow-act:is(:hover, :focus-visible):not(:disabled) { background: var(--primary); color: var(--on-primary); border-color: var(--primary-text); }
+/* 키보드 초점은 호버와 구별되게 고리를 더 둔다 — 라이트에서도 3:1 넘는 --primary-text(--primary 는 밝은 바탕에서 1.6) */
+.ml-addrow .ml-addrow-act:focus-visible:not(:disabled) { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+/* 자리 없음 — 흐린 + 는 '추가하는 중'과 비슷해 보였다. 점선 자물쇠를 또렷하게. */
+.ml-addrow.full:not(.added):not(.busy) .ml-addrow-act { border-style: dashed; color: var(--add-sub); }
+.ml-addrow.full:not(.added):not(.busy) .ml-addrow-act svg { width: 16px; height: 16px; }
+.ml-addrow.added:not(.busy) .ml-addrow-act { color: var(--add-on-check); background: var(--add-check); border-color: transparent; }
+
+/* [88차] 추가한 줄의 ✓ — 단추에 올리거나 초점이 오면 ✕(빼기)로 바뀐다. 방금 추가한 줄(꺼진 단추)은 ✓ 그대로. */
+.ml-addrow-act > :is(.ml-act-check, .ml-act-x) { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity var(--dur-2) var(--ease-out), scale var(--dur-2) var(--ease-out); }
+.ml-act-x { opacity: 0; scale: .6; }
+.ml-addrow-act:is(:hover, :focus-visible):not(:disabled) > .ml-act-check { opacity: 0; scale: .6; }
+.ml-addrow-act:is(:hover, :focus-visible):not(:disabled) > .ml-act-x { opacity: 1; scale: 1; }
+.ml-addbar .ml-addrow.added .ml-addrow-act:is(:hover, :focus-visible, :active):not(:disabled) { color: var(--add-red); background: var(--add-danger); border-color: currentColor; box-shadow: none; }
+.ml-addbar .ml-addrow.added .ml-addrow-act:is(:hover, :focus-visible, :active):not(:disabled)::before { opacity: 0; }
+
+/* 전체 찾기 구역의 머리 — 찾는 중·찾은 수·실패 */
+.ml-addlist-head { display: flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 4px 4px; font-size: var(--fs-caption); font-weight: 700; color: var(--primary-text); }
+.ml-addlist-head::after { content: ""; flex: 1; height: 1px; background: var(--add-edge); }
+.ml-addrow + .ml-addlist-head { margin-top: 10px; }
+.ml-addlist-head .spinner { --s: 14px; }
+.ml-addlist-head b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ml-addlist-head small { font-size: var(--fs-tiny); font-weight: 500; color: var(--add-sub); }
+.ml-addlist-head.error { color: var(--add-ink); }
+.ml-addlist-head.error::after { display: none; }
+.ml-addlist-head .btn { margin-left: auto; }
+.ml-addbar.found-in .ml-addrow.found { animation: mo-rise .3s var(--ease-emph) backwards; }
+
+/* 방금 추가 — 체크가 톡, 줄이 잠깐 더 밝은 브랜드색에서 추가한 줄의 면으로 */
+.ml-addrow.just-added { animation: ml-added-glow 1.2s var(--ease-out) backwards; }
+.ml-addrow.just-added .ml-addrow-act svg { animation: mo-pop .36s var(--ease-spring) backwards; }
+@keyframes ml-added-glow { 0% { background: color-mix(in srgb, var(--primary) 34%, var(--add-panel)); } 100% { background: var(--add-tint); } }
+
+/* 열 때 — 위 9줄이 차례로 떠오른다 */
+.ml-addbar.entering .ml-addrow { animation: mo-rise .34s var(--ease-emph) backwards; animation-delay: calc(var(--i, 0) * 26ms); }
+
+/* 불러오는 중 — 줄 모양 스켈레톤 */
+.ml-addrow-sk-list { display: flex; flex-direction: column; gap: 5px; }
+.ml-addrow-sk { display: flex; align-items: center; gap: 11px; min-height: 82px; padding: 8px 10px; border-radius: 11px; background: var(--add-card); }
+.ml-addrow-sk > .sk { flex: none; width: 116px; aspect-ratio: 16 / 9; border-radius: 7px; }
+.ml-addrow-sk-text { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.ml-addrow-sk-text .sk { display: block; height: 10px; border-radius: var(--radius-xxs); width: 70%; }
+.ml-addrow-sk-text .sk:nth-child(2) { width: 92%; }
+.ml-addrow-sk-text .sk.short { width: 36%; }
+
+/* 좁은·낮은 서랍 — 서랍 폭은 창 폭과 따로 논다(채팅 폭·최소 320). 창이 아니라 서랍 크기로 접는다. 재는 것은 테두리(2px)를 뺀 안쪽이라
+   기본 폭 360 은 358 — 357 까지를 좁은 것으로 본다. */
+@container addbar (max-width: 357px) {
+  .ml-addbar-slots { --slot: 30px; padding-inline: 16px; }
+  .ml-addbar-slots.many { --slot: 26px; gap: 9px; }
+  .ml-addbar-notice { margin-inline: 10px; }
+  .ml-addbar-tools { padding-inline: 10px; }
+  .ml-addbar-source .seg { font-size: var(--fs-footnote); padding-inline: 2px; }
+  .ml-addbar-row { padding-inline: 11px 4px; }
+  .ml-addbar-list { padding-inline: 6px; }
+  .ml-addrow { padding-inline: 8px; gap: 6px; }
+  .ml-addrow-open { gap: 8px; }
+  .ml-addrow-act { width: 32px; height: 32px; }
+  .ml-addrow-name { font-size: var(--fs-body); }
+  .ml-addrow-title { font-size: var(--fs-footnote); }
+}
+@container addbar (max-width: 329px) {
+  .ml-addrow-thumb, .ml-addrow-sk > .sk { width: 96px; }
+  .ml-addrow-viewers.long .ml-addrow-live { display: none; } /* 96px 에 'LIVE 123,456' 은 넘친다 — 점과 수만 */
+}
+@container addbar (max-width: 299px) { .ml-addbar-foot { display: none; } }
+/* 낮은 서랍 — 위 칸들이 고정 높이라 목록이 한 줄도 온전히 보이지 않았다. 키 안내부터 접고, 더 낮으면 위 칸과 줄을 함께 줄인다. */
+@container addbar (max-height: 480px) {
+  .ml-addbar-foot { display: none; }
+  .ml-addbar-head { padding-block: 4px; }
+  .ml-addbar-slots, .ml-addbar-slots.many { --slot: 28px; padding-block: 6px 9px; }
+  .ml-addslot:focus-visible { outline-offset: 4px; }
+  .ml-addbar-notice { margin-bottom: 6px; padding: 5px 9px; }
+  .ml-addbar-tools { gap: 6px; }
+  .ml-addbar-search { height: 34px; }
+  .ml-addbar-row { padding-block: 2px; }
+  .ml-addrow, .ml-addrow-sk { min-height: 0; }
+}
+@container addbar (max-height: 400px) {
+  .ml-addbar-head strong { font-size: var(--fs-subhead); }
+  .ml-addbar-count { padding-block: 2px; }
+  .ml-addbar-head .ml-tb-icon, .ml-addbar-clear { width: 24px; height: 24px; }
+  .ml-addbar-slots, .ml-addbar-slots.many { --slot: 24px; padding-block: 6px; }
+  .ml-addbar-notice { padding: 4px 8px; font-size: var(--fs-tiny); line-height: 15px; }
+  .ml-addbar-search { height: 30px; }
+  .ml-addbar-source .seg { height: 24px; }
+  .ml-addbar .ml-addbar-row select.select.ml-addbar-sort { height: 24px; }
+  .ml-addbar-list { padding-block: 2px; }
+  .ml-addrow-thumb, .ml-addrow-sk > .sk { width: 96px; }
+  .ml-addrow-viewers.long .ml-addrow-live { display: none; }
+  .ml-addrow-open { padding-block: 5px; }
+  .ml-addrow-text { gap: 2px; }
+  .ml-addrow-name { line-height: 18px; }
+  .ml-addrow-avatar { width: 18px; height: 18px; }
+  .ml-addrow-title { -webkit-line-clamp: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-addbar :is(.ml-addrow, .ml-addrow-act, .ml-addrow-act > span:not(.spinner), .ml-addrow-act svg, .ml-addslot, .ml-addslot-x, .ml-addrow-thumb img) { animation: none !important; transition: none !important; scale: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .ml-addbar :is(.ml-addrow, .ml-addrow-act, .ml-addrow-act > span:not(.spinner), .ml-addrow-act svg, .ml-addslot, .ml-addslot-x, .ml-addrow-thumb img) { animation: none !important; transition: none !important; scale: none !important; }
+}
+/* 고대비 — 면 색과 box-shadow 가 사라지므로 상태를 시스템 색 테두리로 다시 그린다 */
+@media (forced-colors: active) {
+  .ml-addrow { border: 1px solid CanvasText; }
+  .ml-addrow.added { border-inline-start: 3px solid Highlight; }
+  .ml-addrow.added::before { display: none; }
+  .ml-addrow .ml-addrow-act { border-color: ButtonText; }
+  .ml-addrow.full:not(.added):not(.busy) .ml-addrow-act { border: 1px dashed GrayText; color: GrayText; }
+  .ml-addslot { border: 2px solid ButtonText; }
+  .ml-addbar-slots i { border-color: GrayText; }
+  .ml-addrow-thumb > span { color: CanvasText; background: Canvas; }
+  .ml-addrow-thumb > .ml-addrow-state, .ml-addslot-x { forced-color-adjust: none; color: HighlightText; background: Highlight; }
+  .ml-addbar-source .seg.active { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ml-addbar :is(button, select):focus-visible { outline: 2px solid Highlight; }
+}
+
+/* 카드의 "멀티라이브에 추가" */
+.card-ml-add {
+  position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; background: rgba(0, 0, 0, 0.7); color: #fff; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s, background 0.15s;
+}
+.card-ml-add svg { width: 14px; height: 14px; }
+.card:hover .card-ml-add, .card:focus-within .card-ml-add { opacity: 1; }
+.card-ml-add:hover { background: var(--primary); color: var(--on-primary); }
+/* 호버가 없는 터치 화면에서는 보이지 않는 + 가 탭을 받지 않게 늘 보인다(.card-remove 와 같은 처리, 감사 0420-css01) */
+@media (hover: none) { .card-ml-add, .lf-add { opacity: 1; scale: 1; } }
+.ml-stage.ml-nmany { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; }
+.ml-stage.ml-nlots { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; }
+/* 사용자 배치·한 채널 크게·끌어 놓기·채팅 오버레이 (MUL-06·07·10·11) */
+.ml-stage.ml-single .ml-pane:not(.ml-single-target) { display: none; }
+.ml-stage.ml-single .ml-pane.ml-single-target { grid-column: 1 / -1 !important; grid-row: 1 / -1 !important; }
+.ml-stage.ml-single { grid-template: 1fr / 1fr !important; }
+/* [55차 C] 동작 줄이기·절약에서는 막대·호버 전환을 끈다 — 시간만 줄이는 전역 규칙은 이미 도는 막대 전환을 끝까지 두었다(감사 2118-CSS02). */
+@media (prefers-reduced-motion: reduce) {
+  .ml-pane :is(.ml-pane-top, .ml-pane-bar) { transition-property: none !important; }
+  .ml-center-play { transition: none; }
+  .ml-center-play:hover { transform: none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .ml-pane :is(.ml-pane-top, .ml-pane-bar) { transition-property: none !important; }
+:root[data-motion="reduced"] .ml-center-play { transition: none; }
+:root[data-motion="reduced"] .ml-center-play:hover { transform: none; }
+}
+/* 끌기(ml-motion.js) — 무대 전체에 * 선택자를 걸면 안의 정보 칸(VOD·클립 수백 노드)까지 스타일을 다시 계산한다.
+   라이브 영상 iframe 에 opacity < 1·큰 그림자를 걸면 CoreAnimation 이 매 프레임 화면 밖 버퍼(CAIOSurfaceCreate)를 만든다 —
+   영상이 있으면 가벼운 스냅숏 판(.ml-drag-ghost)을 옮기고, 없을 때만 패인 자체를 opacity:1·테두리만으로 옮긴다. */
+/* 무대의 .ml-dragging 은 상태 표시일 뿐이다 — 여기에 규칙을 걸지 않는다. 커서·글자 선택(상속)과 iframe 입력 막기를 무대에 걸면 집어 드는
+   순간 무대 안 전체의 스타일을 다시 계산했다(Chromium 12ms·WebKit 19ms). 커서는 늘 포인터 밑에 있는 판이, 글자 선택은 ml-motion.js 의
+   selectstart 가, iframe 입력은 무대의 포인터 붙잡기가 맡는다. 무대를 덮는 투명한 판은 두지 않는다 — 영상 위에 무대 크기의 합성
+   레이어가 하나 더 생긴다. */
+/* 놓을 칸 고리 — 패인에 class 를 걸지 않고(경계를 넘을 때마다 3~4ms) 무대 위 고리 하나를 옮긴다. 변은 칠할 것 없는 단색 레이어,
+   둥근 귀퉁이만 작은 레이어라 패인 크기의 그림판을 만들지 않는다. */
+.ml-drop-ring { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
+.ml-drop-ring[hidden] { display: none; }
+.ml-drop-ring > i { position: absolute; background: var(--accent-blue); will-change: transform; }
+.ml-drop-ring > i:nth-child(1), .ml-drop-ring > i:nth-child(2) { left: var(--ring-r, var(--radius-md)); right: var(--ring-r, var(--radius-md)); height: 2px; }
+.ml-drop-ring > i:nth-child(3), .ml-drop-ring > i:nth-child(4) { top: var(--ring-r, var(--radius-md)); bottom: var(--ring-r, var(--radius-md)); width: 2px; }
+.ml-drop-ring > i:nth-child(1) { top: 0; }
+.ml-drop-ring > i:nth-child(2) { bottom: 0; }
+.ml-drop-ring > i:nth-child(3) { left: 0; }
+.ml-drop-ring > i:nth-child(4) { right: 0; }
+.ml-drop-ring > b { position: absolute; box-sizing: border-box; width: var(--ring-r, var(--radius-md)); height: var(--ring-r, var(--radius-md)); border: 0 solid var(--accent-blue); will-change: transform; }
+.ml-drop-ring > b:nth-of-type(1) { left: 0; top: 0; border-width: 2px 0 0 2px; border-top-left-radius: var(--ring-r, var(--radius-md)); }
+.ml-drop-ring > b:nth-of-type(2) { right: 0; top: 0; border-width: 2px 2px 0 0; border-top-right-radius: var(--ring-r, var(--radius-md)); }
+.ml-drop-ring > b:nth-of-type(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; border-bottom-left-radius: var(--ring-r, var(--radius-md)); }
+.ml-drop-ring > b:nth-of-type(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; border-bottom-right-radius: var(--ring-r, var(--radius-md)); }
+.ml-stage .ml-pane.ml-lifted { z-index: 5; opacity: 1; box-shadow: none; outline: 2px solid var(--accent-blue); outline-offset: -2px; will-change: transform; }
+.ml-ghost.ml-drag-ghost, .ml-pane.ml-lifted .ml-pane-hit { cursor: grabbing; }
+.ml-ghost.ml-drag-ghost { z-index: 5; }
+.ml-drop-hint { display: none; }
+:is(.ml-pane.ml-lifted.has-drop, .ml-ghost.ml-drag-ghost.has-drop) .ml-drop-hint {
+  display: block; position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 6; pointer-events: none;
+  padding: 7px 14px; border-radius: var(--radius-pill); background: rgba(0, 0, 0, .78); color: var(--text-on-media, #fff); font-size: var(--fs-footnote); font-weight: 700; white-space: nowrap;
+}
+.ml-restore[hidden] { display: none; }
+.ml-body.chat-overlay .chat-splitter, .ml-body.chat-overlay .chat-reopen { display: none !important; }
+/* 그리드 위 오버레이 채팅 — 오버레이 너비 설정을 따르되 무대의 40% 를 넘지 않게(1280 창 2×2 에서 오른쪽 열을 다 덮었다). */
+.ml-body.chat-overlay .ml-chat {
+  position: absolute; right: 12px; top: 12px; bottom: 12px; z-index: 6; width: min(var(--overlay-w, 320px), 40%) !important;
+  /* 흐림 없이 — 재생 중인 영상 위 흐림은 영상 프레임마다 다시 계산돼 GPU 를 늘 쓴다(GPU 최적화 2026-10-24) */
+  background: rgba(12, 13, 16, min(0.94, calc(var(--ml-chat-opacity, 0.5) + 0.12))); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  --text-primary: #f4f5f7; --text-secondary: #d0d3d9; --text-tertiary: #a4a8b0; color: var(--text-primary);
+}
+.ml-body.chat-overlay .ml-chat .chat-line { font-size: var(--ml-chat-font, var(--fs-footnote)); }
+/* 오버레이 글자 크기 설정에 맞춰 닉네임·시간·이모티콘·이벤트 카드도 같은 배율로 */
+.ml-body.chat-overlay .ml-chat .chat-list { --chat-scale: var(--ml-chat-scale, 0.857); }
+.ml-body.chat-overlay .ml-main { margin-right: 0; }
+/* ══ 멀티라이브 채널 고르기 시트(ml-view-picker.js) — 머리줄 채널 추가 단추가 가득 차 "채널 고르기"로 바뀌면 연다 ══ */
+.ml-pick-sheet { width: min(480px, 92vw); max-height: min(640px, 88vh); }
+.ml-pick-desc { margin: 0; color: var(--text-secondary); font-size: var(--fs-footnote); line-height: 1.5; }
+/* fieldset 은 기본 min-inline-size 가 min-content 라 긴 제목(nowrap)만큼 늘어나 시트 밖으로 넘친다 — 0 으로 줄여 말줄임되게 */
+.ml-pick-list { margin: 0; padding: 2px; border: 0; min-height: 0; min-inline-size: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+.ml-pick-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-ms); background: var(--surface-base); border: 1px solid var(--border-subtle); cursor: pointer;
+  transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), opacity .15s var(--ease-out); }
+.ml-pick-row:hover:not(.blocked) { background: var(--hover); }   /* [69차] 막힌 줄은 호버 반응 없음 */
+.ml-pick-row.checked { border-color: color-mix(in srgb, var(--primary) 55%, transparent); background: var(--primary-dim); }
+.ml-pick-row.blocked { opacity: .55; cursor: not-allowed; }
+.ml-pick-row:has(input:focus-visible) { outline: 2px solid var(--primary-text); outline-offset: 1px; }
+.ml-pick-row input { flex: none; width: 16px; height: 16px; margin: 0; }
+.ml-pick-row input:focus-visible { outline: none; }
+.ml-pick-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: var(--hover); }
+.ml-pick-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ml-pick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ml-pick-name { display: flex; align-items: center; gap: 3px; min-width: 0; font-weight: 700; font-size: var(--fs-caption); color: var(--text-primary); }
+.ml-pick-title { font-size: var(--fs-footnote); color: var(--text-secondary); }
+.ml-pick-tag { flex: none; font-size: var(--fs-micro); font-weight: 700; color: var(--primary-text); padding: 1px 7px; border-radius: var(--radius-pill); background: var(--primary-dim); }
+.ml-pick-status { margin: 0; min-height: 1.4em; font-size: var(--fs-footnote); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ml-pick-status.warn { color: var(--text-primary); font-weight: 600; }
+.preset-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+.preset-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-ms); background: var(--surface-base); border: 1px solid var(--border-subtle); }
+/* [60차] 프리셋 삭제(multilive.js — 되돌리기 시간 동안 hidden)가 위 display:flex 에 져 지운 줄이 그대로 보였다 */
+.preset-row[hidden] { display: none; }
+/* [64차] 긴 프리셋 이름(최대 30자)이 불러오기·✕ 를 시트 밖으로 밀었다 — 이름만 말줄임, 나머지는 줄지 않게 */
+.preset-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.preset-row strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
+.preset-text > .muted { flex: none; font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; }
+.preset-row > :not(.preset-text) { flex: none; }
+/* 받지 못함 — 검색의 한쪽 실패(.search-source-error)와 같은 칸 */
+.preset-load-failed { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-md); padding: 10px 14px; border-radius: var(--radius-ms); border: 1px solid color-mix(in srgb, var(--live) 30%, var(--border-subtle)); background: var(--surface-base); font-size: var(--fs-footnote); }
+.preset-load-failed > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; word-break: keep-all; }
+.preset-load-failed small { color: var(--text-tertiary); }
+.preset-load-failed > .btn { flex: none; }
+.preset-empty { gap: 4px; padding: 20px var(--sp-lg); }
+.preset-empty.empty { animation: none; }   /* 시트와 함께 떠오른다 — 안에서 한 번 더 떠오르지 않게 */
+.preset-empty > strong { font-size: var(--fs-body); }
+/* 좁은 창(멀티채팅 창 최소 360px) — 단추 셋이 폭을 다 써 이름이 0 으로 눌린다. 이름·채널 수를 윗줄, 단추를 아랫줄 오른쪽에 둔다 */
+@media (max-width: 520px) {
+  .preset-row { flex-wrap: wrap; }
+  .preset-text { flex: 1 1 100%; flex-direction: row; align-items: baseline; gap: 8px; }
+  .preset-text strong { flex: 1; }
+  .preset-text + .btn { margin-left: auto; }
+}
+
+/* ══ 상단 바(툴바) — 한 줄 그룹, 높이 30px 통일, 옅은 구분선 ══ */
+.ml-header { flex-wrap: nowrap; min-width: 0; }
+.ml-header .page-title { white-space: nowrap; }
+.ml-count:empty { display: none; }
+/* 개수 칩 — 머리줄에서 가장 작은 글자라 본문색으로. 가득 차면 주황 색조(글자는 본문색 그대로 — 주황 글자는 라이트에서 대비가 낮다). */
+.ml-count { flex: none; font-size: var(--fs-micro); font-weight: 700; color: var(--text-primary); padding: 2px 8px; border-radius: var(--radius-pill); background: var(--hover); font-variant-numeric: tabular-nums; }
+.ml-count.full { background: color-mix(in srgb, var(--accent-orange) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-orange) 55%, transparent); }
+.ml-toolbar { display: flex; align-items: center; gap: 6px; min-width: 0; flex: none; }
+/* 레이아웃·포커스 배치·여러 소리는 "⋯" 메뉴로 옮겼다 — 머리줄에는 ⋯·채널 추가만. 오른쪽 끝에서 조금 띄운다(사용자 요청 2026-10-23). */
+.page-multilive .ml-toolbar { margin-right: 10px; }
+.ml-tb-sep { width: 1px; height: 18px; background: var(--border-subtle); margin: 0 4px; flex: none; }
+.ml-toolbar .segmented { height: 30px; padding: 2px; border-radius: var(--radius-sm); align-items: stretch; }
+.ml-toolbar .segmented .seg { height: auto; padding: 0 11px; border-radius: var(--radius-xs); font-size: var(--fs-footnote); display: inline-flex; align-items: center; justify-content: center; }
+.ml-toolbar .segmented .seg.icon { width: 28px; padding: 0; }
+.ml-toolbar .segmented .seg.icon svg { width: 14px; height: 14px; }
+.ml-toolbar .ml-ratio { height: 30px; padding: 0 10px; border-radius: var(--radius-sm); background: var(--surface-elevated); border: 1px solid var(--border-subtle); gap: 8px; }
+.ml-toolbar .ml-ratio input { width: 84px; }
+.ml-toolbar .ml-ratio output { min-width: 30px; font-size: var(--fs-footnote); text-align: right; }
+.ml-tb-icon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--text-secondary); border: 1px solid transparent; transition: background .15s var(--ease-out), color .15s var(--ease-out), border-color .15s var(--ease-out); }
+.ml-tb-icon svg { width: 16px; height: 16px; }
+.ml-tb-icon:hover { background: var(--hover); color: var(--text-primary); }
+.ml-tb-icon:active { background: var(--active); }
+.ml-tb-icon.active { color: var(--primary-text); background: var(--primary-dim); border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.ml-tb-icon[aria-expanded="true"] { background: var(--active); color: var(--text-primary); }
+/* 채널 추가 — ⋯ 버튼과 같은 30px·9px 모양. 여기는 크기·배치만 정한다. 색·그림자·호버·누름·열림(×)·가득 참은
+   모든 채널 추가 단추가 같이 쓰는 .ch-add(motion.css 끝 "채널 추가 단추")가 맡는다. */
+.ml-toolbar .ml-add { height: 30px; padding: 0 12px 0 10px; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: var(--fs-footnote); font-weight: 600; margin-left: 2px; }
+.ml-toolbar .ml-add svg { margin: 0; width: 14px; height: 14px; flex: none; stroke-width: 2.4; }
+.ml-toolbar .ml-add-full[hidden] { display: none; }
+/* 가득 참 — disabled 대신 aria-disabled: 탭 순서에 남고, 누르면 "가득 찼어요" 안내(multilive.js). 사이드바가 열려 있으면 × 로 닫는다.
+   점선 테두리·흐린 글자(.ch-add)로 "지금은 못 누름" 을 보이고, 끝의 n/최대 로 이유를 보인다(라이브 단독 보기는 개수 칩이 없다). 호버해도 바뀌지 않는다. */
+.ml-toolbar .ml-add[aria-disabled="true"] .ml-add-full { margin-left: 2px; padding: 1px 6px; border-radius: var(--radius-pill); font-size: var(--fs-micro); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-secondary);
+  background: color-mix(in srgb, var(--accent-orange) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-orange) 50%, transparent); }
+.ml-empty .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+/* 가득 참 → "채널 고르기"(ml-view-picker.js syncHeaderAddButton) — 같은 자리·같은 크기의 단추가 브랜드색 추가 키에서 머리줄의 다른
+   유리 단추(.btn, controls.css)로 바뀐다. 누를 수 있는 단추라 점선·흐림은 없고, 끝의 n/최대(일부만 보이면 보이는 수/담은 수) 배지로
+   왜 바뀌었는지 보인다. 좁은 머리줄에서는 채널 추가와 같이 "고르기" → 아이콘+배지로 접힌다(아래 @container). */
+.ml-toolbar .ml-add.ml-add-pick { padding: 0 9px 0 8px; }
+.ml-toolbar .ml-add.ml-add-pick svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.ml-toolbar .ml-add-pick .ml-add-full { margin-left: 2px; padding: 1px 6px; border-radius: var(--radius-pill); font-size: var(--fs-micro); font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--text-primary); background: color-mix(in srgb, var(--accent-orange) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-orange) 55%, transparent); }
+@supports not (color: color-mix(in srgb, red 50%, blue)) { .ml-toolbar .ml-add-pick .ml-add-full { background: rgba(255, 159, 10, .2); box-shadow: inset 0 0 0 1px rgba(255, 159, 10, .55); } }
+/* 더 보기 메뉴 */
+.ml-more { position: relative; flex: none; }
+.ml-more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 236px; padding: 5px; border-radius: var(--radius-md); background: var(--surface-popover); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg); }
+.ml-more-menu[hidden] { display: none; }
+.ml-menu-item { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: var(--radius-sm); font-size: var(--fs-footnote); color: var(--text-primary); text-align: left; }
+.ml-menu-item[hidden] { display: none; }
+.ml-menu-item svg { width: 15px; height: 15px; color: var(--text-secondary); flex: none; }
+.ml-pane-menu .ml-menu-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 좁은 패인 메뉴에서 글자가 넘치지 않게 */
+.ml-menu-item:not(.danger):is(:hover, :focus-visible) { background: var(--primary-dim); color: var(--primary-text); }
+.ml-menu-item:not(.danger):is(:hover, :focus-visible) svg { color: currentColor; }
+.ml-menu-item:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.ml-menu-item.danger { color: var(--error); }
+.ml-menu-item.danger svg { color: var(--error); }
+.ml-menu-item.danger:hover { background: var(--danger-fill); color: var(--on-danger); } /* [69차] 다른 메뉴의 위험 줄과 같게 */
+.ml-menu-item.danger:hover svg { color: var(--on-danger); }
+.ml-menu-sep { height: 1px; margin: 4px 6px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); } /* [65차] 다크에서 메뉴 바탕과 같은 색이라 보이지 않았다(.ap-sep 과 같게) */
+/* 메뉴 안 설정 묶음 — 레이아웃 / 포커스 배치 / 소리 */
+.ml-menu-label { padding: 6px 10px 4px; font-size: var(--fs-micro); font-weight: 700; color: var(--text-tertiary); }
+.ml-menu-section { display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; }
+.ml-menu-section .ml-menu-label { padding-left: 4px; padding-right: 4px; align-self: flex-start; }
+.ml-focus-controls.ml-menu-section { display: flex; }
+.ml-focus-controls.ml-menu-section[hidden] { display: none; }
+.ml-more-menu .segmented { display: flex; width: 100%; }
+.ml-more-menu .segmented .seg { flex: 1; }
+.ml-more-menu .segmented .seg[hidden], .ml-more-menu .ml-fit[hidden] { display: none; }
+.ml-more-menu .ml-fit { display: flex; align-items: center; justify-content: center; width: 100%; height: 30px; padding: 0 10px; font-size: var(--fs-footnote); }
+.ml-more-menu .ml-fit.active { color: var(--primary-text); background: var(--primary-dim); }
+.ml-more-menu .ml-ratio { width: 100%; box-sizing: border-box; }
+.ml-more-menu .ml-ratio input { flex: 1; width: auto; min-width: 0; }
+.ml-more-menu .ml-menu-item.active { color: var(--primary-text); }
+.ml-more-menu .ml-menu-item.active svg { color: var(--primary-text); }
+.ml-more-menu .ml-menu-item.active::after { content: "✓"; margin-left: auto; font-weight: 800; }
+/* 좁은 머리줄 — 글자를 줄이고 덜 중요한 것부터 접는다. 뷰포트가 아니라 머리줄 폭 기준이라 사이드바·채팅 폭을 이미 뺀 값이다.
+   (예전 뷰포트 1180/940 은 사이드바 232 를 빼지 않아 1280 창에서도 "채널 추가" 글자가 사라졌다.)
+   단독 무대는 채널 고르기·전환 줄이 더 들어가서 조금 일찍 접는다. 가득 찬 개수 칩은 남긴다. */
+/* 채널 추가 라벨은 바로 + 하나로 줄이지 않는다 — 먼저 "+ 추가" 로 줄여 단추로 읽히게 두고, 그래도 모자라면 아이콘만(이름은 aria-label·툴팁). */
+@container ml-header (max-width: 640px) { .ml-toolbar .ml-add .ml-add-long { display: none; } .ml-toolbar .ml-add { padding: 0 10px 0 8px; } }
+@container ml-header (max-width: 480px) { .ml-toolbar .ml-add .ml-add-label { display: none; } .ml-toolbar .ml-add { min-width: 30px; padding: 0 7px; justify-content: center; } .ml-toolbar .ml-add.ml-add-pick { gap: 4px; padding: 0 5px 0 7px; } }
+@container ml-header (max-width: 520px) { .ml-count:not(.full) { display: none; } }
+@container ml-header (max-width: 820px) {
+  .page-multilive.as-watch .ml-toolbar .ml-add .ml-add-long { display: none; }
+  .page-multilive.as-watch .ml-toolbar .ml-add { padding: 0 10px 0 8px; }
+}
+@container ml-header (max-width: 600px) {
+  .page-multilive.as-watch .ml-toolbar .ml-add .ml-add-label { display: none; }
+  .page-multilive.as-watch .ml-toolbar .ml-add { min-width: 30px; padding: 0 7px; justify-content: center; }
+}
+/* 메인 크기 슬라이더 — 시스템 기본 큰 손잡이 대신 얇은 트랙·작은 손잡이 */
+.ml-toolbar .ml-ratio input[type="range"] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--primary) var(--fill, 50%), var(--border) var(--fill, 50%)); outline: none; }
+.ml-toolbar .ml-ratio input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--surface-base); border: 1.5px solid var(--primary); box-shadow: var(--shadow-sm); cursor: pointer; }
+.ml-toolbar .ml-ratio input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-ring); }
+
+/* ══ 치지직 플레이어식 패인 오버레이 — 늘 어두운 그라데이션·흰 선 아이콘·빨간 LIVE ══
+   위: 끌기·채널·제목·채팅/정보/다시 연결·⋯·닫기. 아래: 재생·소리(올리면 볼륨)·LIVE·화질/지연·PiP·크게·전체 화면.
+   마우스를 움직이면 나타나고 재생 중 2.5초 가만히 있으면 커서와 함께 숨는다. 일시정지·메뉴 열림이면 계속 보인다.
+   좁은 패인은 덜 쓰는 버튼(.ml-sec)을 ⋯ 메뉴로 접는다(컨테이너 쿼리). */
+/* 영상 위 색은 공통 on-media 토큰(app.css)을 쓴다 — 테마와 상관없이 늘 검은 영상 위다.
+   --ml-media-accent: 영상 위 초록(소리·켜짐·선택). 라이트의 --success(#007850)는 검은 영상 위에서 어둡다. */
+.ml-pane { container-type: inline-size; --ml-media-accent: var(--media-accent); }
+/* 영상 위 막대·가운데 재생·상태 막의 초점 고리(전역 button:focus-visible → --primary-text)도 테마와 무관하게 밝은 초록 — 라이트의 #007a52 는
+   밝은 장면 위 그늘(약 #2e2e2e)과 2.5:1 로 묻혔다. 패인 안 다른 것(후원 알림 카드 등)은 테마 그대로라 막대에만 건다. */
+:is(.ml-pane-top, .ml-pane-bar, .ml-center-play, .ml-pane-state) { --primary-text: var(--ml-media-accent, var(--media-accent)); --primary-dim: var(--media-accent-dim); }
+/* 후원 알림은 채팅을 보여 주는 패인 위에 — 패인 위·아래 바(z 3)가 나오면 그쪽 클릭이 먼저다. */
+.ml-pane > .stream-alerts { z-index: 2; }
+.ml-pane-top, .ml-pane-bar { position: absolute; left: 0; right: 0; z-index: 3; display: flex; align-items: center; color: var(--text-on-media, #fff);
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0.22s; }
+.ml-pane-top { top: 0; transform: translateY(-4px); align-items: flex-start; gap: 8px; padding: 10px 10px 34px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.2) 75%, transparent); }
+.ml-pane-bar { bottom: 0; transform: translateY(4px); gap: 2px; padding: 32px 8px 6px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.2) 75%, transparent); }
+.ml-pane.ctl-visible .ml-pane-top, .ml-pane.ctl-visible .ml-pane-bar, .ml-pane.paused .ml-pane-top, .ml-pane.paused .ml-pane-bar { opacity: 1; visibility: visible; transform: none; transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0s; }
+.ml-pane:not(.ctl-visible):not(.paused) :is(.ml-pane-top, .ml-pane-bar) * { pointer-events: none !important; }
+/* 키보드 — 숨은 막대(visibility:hidden)의 단추는 Tab 이 건너뛰어, focusin → wake() 로 막대를 깨울 길이 없었다(v0.2.9 의 ca983a2 부터).
+   조작 요소만 늘 visibility:visible 로 둔다. 숨은 막대는 opacity 0·pointer-events none 이라 단추가 보이지도 눌리지도 않고, 막대 바탕(그라데이션)은 계속 hidden 이다.
+   Tab 이 단추에 닿으면 막대가 나타난다. ctl-visible 이 붙는 순간에도 상속된 hidden 으로 돌아가지 않아 초점이 풀리지 않는다. */
+.ml-pane :is(.ml-pane-top, .ml-pane-bar) :is(button, input, select) { visibility: visible; }
+/* [55차 C] 판으로 옮기는 동안(실제 패인 visibility:hidden — ml-motion.js playGhostMove) 위 규칙이 단추만 새 자리에 먼저 보였다(감사 2033-STATES02). */
+.ml-pane.ml-ghosted :is(.ml-pane-top, .ml-pane-bar), .ml-pane.ml-ghosted :is(.ml-pane-top, .ml-pane-bar) :is(button, input, select) { visibility: hidden; }
+.ml-pane-top .ml-pane-text, .ml-pane-top .grow, .ml-pane-bar .grow { pointer-events: none; }
+/* 막대가 보일 때 조작 요소는 마우스를 받는다. 막대 자체는 영상 클릭(패인 선택)을 막지 않게 none 인데, 그 none 이 상속돼
+   단추(.ml-pane-btn)만 빼고 볼륨 슬라이더·LIVE 알약·아바타가 마우스를 받지 못했다 — 소리 아이콘에 올려 펼쳐도
+   슬라이더로 옮기는 순간 아래 패인으로 빠져 다시 접혔다(라이브 메뉴의 단독 보기도 이 패인이다). */
+.ml-pane.ctl-visible :is(.ml-pane-top, .ml-pane-bar) :is(button, input, .ml-vol, .ml-pane-avatar),
+.ml-pane.paused :is(.ml-pane-top, .ml-pane-bar) :is(button, input, .ml-vol, .ml-pane-avatar) { pointer-events: auto; }
+.ml-pane.idle, .ml-pane.idle .ml-pane-hit { cursor: none; }
+.ml-pane-btn, .ml-pane-close { flex: none; width: 30px; height: 30px; border-radius: var(--radius-xs); border: 0; display: grid; place-items: center; background: none; color: var(--text-on-media, #fff); line-height: 1; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.ml-pane-btn svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+.ml-pane-close svg { width: 15px; height: 15px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+.ml-pane-btn:hover { background: var(--control-on-media, rgba(255, 255, 255, 0.14)); }
+/* 닫기(파괴 동작)는 ⋯ 와 붙지 않게 띄우고, 빨강은 올렸을 때만 */
+.ml-pane-close { margin-left: 6px; }
+.ml-pane-close:hover { background: var(--live-badge, #e5262b); }
+.ml-drag { cursor: grab; }
+/* [66차] 옮길 수 없는 배치(패인 하나·한 채널 크게)에서는 손잡이를 감춘다 — grab 커서의 '끌어서 옮기기'가 보이는데 아무 일도 없었다. */
+.ml-stage:is(.ml-n1, .ml-single) .ml-drag { display: none; }
+.ml-pane-avatar { flex: none; cursor: pointer; }
+/* 위 정보 — 라이브 화면 상단(.stage-top)과 같은 짜임: 제목 · 채널 · 지표 칩. 글자 그림자로 밝은 영상 위에서도 읽힌다. */
+.ml-pane-avatar img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: block; box-shadow: 0 0 0 2px var(--ml-ring), 0 2px 8px rgba(0, 0, 0, 0.5); }
+.ml-pane-text { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.9); }
+.ml-pane-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.ml-pane-title { font-size: var(--fs-caption); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; color: var(--text-on-media, #fff); }
+.ml-pane-name { min-width: 0; font-size: var(--fs-footnote); font-weight: 700; line-height: 1.3; color: var(--text-on-media, #fff); }
+.ml-pane-vb { display: inline-flex; flex: none; margin-left: -5px; font-size: var(--fs-footnote); }
+.ml-pane-vb:empty { display: none; }
+.ml-pane-vb .vbadge { margin-left: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.ml-pane-title:empty { display: none; }
+.ml-pane-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; max-height: 20px; overflow: hidden; text-shadow: none; }
+.ml-pane-stats:empty { display: none; }
+.ml-pane-stats .stat { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--radius-xxs);
+  /* 흐림(backdrop-filter) 없이 조금 더 진한 바탕 — 재생 중인 영상 위의 흐림은 영상 프레임마다 다시 계산돼
+     패인 수만큼 GPU·합성 부하가 늘었다(멀티라이브 최적화 2026-10-23). */
+  background: var(--chip-on-media, rgba(0, 0, 0, 0.55));
+  color: var(--text-on-media, #fff); font-size: var(--fs-tiny); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ml-pane-stats .stat svg { width: 12px; height: 12px; opacity: 0.85; }
+.ml-pane-stats .stat.live { background: var(--live-badge, #e5262b); font-weight: 800; letter-spacing: 0.04em; }
+.ml-pane-stats .stat.off { color: var(--text-on-media-muted, rgba(255, 255, 255, 0.72)); }
+/* 큰 패인(라이브 메뉴 단독 보기·한 채널 크게·포커스 메인)은 라이브 화면 상단과 같은 크기 */
+@container (min-width: 760px) {
+  .ml-pane-top { gap: 12px; padding: 14px 16px 48px; }
+  .ml-pane-avatar img { width: 44px; height: 44px; }
+  .ml-pane-text { gap: 4px; }
+  .ml-pane-title { font-size: var(--fs-subhead); }
+  .ml-pane-name { font-size: var(--fs-footnote); }
+  .ml-pane-stats { gap: 6px; max-height: 22px; }
+  .ml-pane-stats .stat { height: 22px; padding: 0 8px; border-radius: var(--radius-xs); font-size: var(--fs-footnote); }
+  .ml-pane-stats .stat svg { width: 13px; height: 13px; }
+}
+/* 소리 나는 패인 (MUL-09) — 테두리 글로우 대신 왼쪽 위 배지. 소리가 실제로 날 때(들림 && 볼륨>0, ml-pane-controls.js)만.
+   배지 자리는 끌기 손잡이 자리와 같다 — display 로 바로 켜면 사라지는 막대(0.22s)와 겹쳐 보였다.
+   막대가 다 사라진 뒤 나타나고(지연), 막대가 나올 땐 바로 숨는다. 채널 이름표(.ml-pane-tag)도 같은 박자. */
+.ml-pane-sound, .ml-pane-tag { opacity: 0; transition: opacity 0.16s ease; }
+.ml-pane-sound {
+  /* z 3 — 후원 알림(.stream-alerts, z 2)이 좁은 패인에서 소리 배지를 덮었다 */
+  position: absolute; left: 10px; top: 10px; z-index: 3; display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%; color: var(--ml-media-accent); background: rgba(8, 9, 11, 0.62);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.35); pointer-events: none;
+}
+.ml-pane-sound svg { width: 15px; height: 15px; }
+.ml-pane.audible:not(.ctl-visible):not(.paused) .ml-pane-sound { opacity: 1; transition-delay: 0.22s; }
+/* [55차 C] 막대가 나올 땐 배지·이름표를 바로 걷는다 — 160ms 페이드가 같은 자리로 올라오는/내려오는 막대·손잡이와 겹쳐 보였다(감사 1126-P02). */
+.ml-pane.ctl-visible :is(.ml-pane-sound, .ml-pane-tag) { transition: none; }
+/* 채널 이름표 — 여러 패인이 모두 검은 화면일 때도 어떤 채널인지 보이게, 컨트롤이 숨으면 왼쪽 아래에 작게.
+   패인이 하나만 보이는 화면(한 채널 크게·라이브 단독 보기)은 위 정보로 충분해 숨긴다. */
+.ml-pane-tag {
+  position: absolute; left: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 16px);
+  height: 22px; padding: 0 8px 0 3px; border-radius: var(--radius-ms); background: var(--chip-on-media, rgba(0, 0, 0, 0.55)); color: var(--text-on-media, #fff);
+  font-size: var(--fs-tiny); font-weight: 700; line-height: 1; pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.ml-pane-tag img, .ml-pane-tag i { flex: none; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1.5px var(--ml-ring); }
+.ml-pane-tag i { background: var(--ml-ring); }
+.ml-tag-state { flex: none; padding: 1px 5px; border-radius: var(--radius-xxs); background: rgba(255, 255, 255, 0.18); font-size: var(--fs-nano); font-weight: 700; }
+@container (max-width: 200px) { .ml-tag-state { display: none; } }
+.ml-stage:not(.ml-n1):not(.ml-single) .ml-pane:not(.ctl-visible):not(.paused) .ml-pane-tag { opacity: 1; transition-delay: 0.22s; }
+.page-multilive.as-watch .ml-pane-tag { display: none; }
+@container (max-width: 140px) { .ml-pane-tag { display: none; } } /* 막대가 숨은 동안의 이름표도 140px 까지 */
+/* 아래 막대 */
+.ml-vol { display: inline-flex; align-items: center; border-radius: var(--radius-xs); }
+/* 접힌 폭은 0 이 아니라 .02px — WebKit 은 폭 0 인 슬라이더를 기본 폭(129px)으로 쳐서 감싼 칸이 그만큼 벌어진다(이름이 잘리고 단추가 밀렸다).
+   누르는 자리는 20px, 보이는 막대는 가운데 4px — 시청 화면 볼륨(.chzzk-bar, 감사 UX-M07)과 같다. 예전엔 4px 높이 그대로라 잡기 어려웠다. */
+.ml-vol .ml-vol-range { -webkit-appearance: none; appearance: none; width: .02px; opacity: 0; margin: 0; height: 20px; padding: 0; border: 0; border-radius: 2px; outline: none; cursor: pointer;
+  background: linear-gradient(to right, var(--vol-fill, var(--text-on-media, #fff)) var(--fill, 100%), var(--vol-rest, rgba(255, 255, 255, 0.3)) var(--fill, 100%)) center / 100% 4px no-repeat; transition: width var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), margin var(--dur-2) var(--ease-out); }
+/* 패인 음량은 소리 단추 위에 띄운다 — 예전엔 막대 안에서 64px(좁으면 44px) 펼쳐져 옆의 늦음 단추가, 격자에서는 가리킨 소리 단추 자신과 재생 단추까지
+   그만큼 밀렸고, 좁은 보조 패인에서는 전체 화면 단추가 패인 밖으로 나갔다. 띄우면 막대 안의 자리는 하나도 바뀌지 않는다.
+   바탕 판은 .ml-vol 의 ::before 라 판 위에 있어도 소리 묶음을 가리킨 것이다. 넓은 단독 보기는 늘 펼쳐 둔다(live-studio.css). */
+.ml-pane .ml-vol { position: relative; --vol-pop-x: -4px; }
+.ml-pane .ml-vol::before {
+  content: ""; position: absolute; left: var(--vol-pop-x); bottom: calc(100% + 4px); width: 104px; height: 34px; box-sizing: border-box; border-radius: var(--radius-ms);
+  background: var(--vol-pop-bg, rgba(24, 25, 28, 0.95)); border: 1px solid var(--vol-pop-line, rgba(255, 255, 255, 0.14)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out);
+}
+.ml-pane .ml-vol .ml-vol-range { position: absolute; left: calc(var(--vol-pop-x) + 10px); bottom: calc(100% + 11px); transition: opacity var(--dur-2) var(--ease-out), width 0s linear var(--dur-2); }
+/* 마우스로 누른 소리 단추에 남은 초점(:focus-within)으로는 펼쳐 두지 않는다 — 판이 영상 위에 계속 남는다. 키보드 초점만. */
+.ml-pane .ml-vol:is(:hover, .open, :has(:focus-visible))::before { opacity: 1; pointer-events: auto; }
+.ml-pane .ml-vol:is(:hover, .open, :has(:focus-visible)) .ml-vol-range { width: 84px; opacity: 1; transition-delay: 0s; }
+.ml-vol .ml-vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%; background: var(--text-on-media, #fff); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.ml-pane.audible .ml-vol [data-ml="audio"] { color: var(--ml-media-accent); }
+.ml-live-pill { flex: none; height: 18px; margin: 0 6px 0 4px; padding: 0 6px; border: 0; border-radius: var(--radius-xxs); display: inline-flex; align-items: center; font-size: var(--fs-micro); font-weight: 800; letter-spacing: 0.06em; color: var(--text-on-media, #fff); background: var(--live-badge, #e5262b); cursor: pointer; font-variant-numeric: tabular-nums; }
+.ml-live-pill.behind { background: rgba(255, 255, 255, 0.2); }
+.ml-live-pill.behind:hover { background: var(--live-badge, #e5262b); }
+.ml-live-pill.at-edge { display: none; } /* LIVE 는 위쪽 정보 칩에만 — 늦어졌을 때만 따라잡기 버튼으로 */
+.ml-live-pill > :is(svg, .ml-live-go), .ml-live-now { display: none; } /* 단독 보기에서만(live-studio.css) */
+.ml-pane-cap { font-size: var(--fs-micro); font-weight: 700; color: var(--text-on-media, #fff); background: rgba(255, 255, 255, 0.18); border-radius: var(--radius-xxs); padding: 1px 6px; }
+.ml-pane-cap:empty { display: none; }
+/* 가운데 재생(일시정지일 때) · 버퍼링 — 검은 화면 위에서도 멈춘 패인인 줄 알게 큰 단추 + "일시정지됨". */
+.ml-center-play { position: absolute; left: 50%; top: 50%; z-index: 2; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 0;
+  display: none; place-items: center; background: rgba(0, 0, 0, 0.55); color: var(--text-on-media, #fff); cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28), 0 4px 16px rgba(0, 0, 0, 0.4); transition: transform 0.15s ease, background 0.15s ease; }
+.ml-center-play svg { width: 26px; height: 26px; margin-left: 3px; }
+.ml-center-play:hover { transform: scale(1.06); background: rgba(0, 0, 0, 0.7); }
+.ml-center-play:focus-visible { outline: 2px solid var(--text-on-media, #fff); outline-offset: 3px; }
+.ml-paused-label { position: absolute; left: 50%; top: calc(50% + 36px); z-index: 2; translate: -50% 0; display: none; padding: 3px 9px; border-radius: var(--radius-pill);
+  background: var(--chip-on-media, rgba(0, 0, 0, 0.55)); color: var(--text-on-media, #fff); font-size: var(--fs-tiny); font-weight: 700; white-space: nowrap; pointer-events: none; }
+.ml-pane.paused .ml-center-play { display: grid; }
+.ml-pane.paused .ml-paused-label { display: block; }
+@container (max-width: 260px) {
+  .ml-center-play { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+  .ml-center-play svg { width: 22px; height: 22px; }
+  .ml-pane.paused .ml-paused-label { display: none; }
+}
+/* 버퍼링 표시는 motion.css 의 로고 로더(.ml-buffer) */
+/* 톱니·⋯ 메뉴 — 흐림 없이(재생 중인 영상 위 흐림은 영상 프레임마다 다시 계산돼 GPU 를 늘 쓴다, GPU 최적화 2026-10-24) */
+/* 폭은 패인 안에 — 6·9패인(약 135px)에서 170px 메뉴가 패인 밖으로 잘렸다(감사 UX-H16). 글자는 줄임표 */
+.ml-pane-menu { position: absolute; right: 8px; z-index: 6; min-width: min(170px, calc(100% - 16px)); max-width: calc(100% - 16px); max-height: calc(100% - 60px); overflow-y: auto; padding: 5px; border-radius: var(--radius-ms);
+  background: rgba(24, 25, 28, 0.95); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--text-on-media, #fff); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.ml-pane-menu[hidden] { display: none; }
+.ml-gear-menu { bottom: 46px; }
+.ml-more-pane { top: 44px; }
+/* 칸 안에서 잘려 맨 위 층에 띄운 메뉴(ml-pane-controls.js fitMenu) — 자리와 높이는 인라인으로 온다 */
+.page-multilive:not(.as-watch) .ml-pane > .ml-pane-menu[popover] { position: fixed; right: auto; bottom: auto; margin: 0; box-sizing: border-box; width: max-content; min-width: 170px; max-width: min(300px, calc(100vw - 16px)); height: auto; }
+.ml-pane-menu .ml-menu-item { color: var(--text-on-media, #fff); font-size: var(--fs-footnote); padding: 6px 9px; }
+.ml-pane-menu .ml-menu-item svg { color: var(--text-on-media-muted, rgba(255, 255, 255, 0.72)); width: 14px; height: 14px; }
+.ml-pane-menu .ml-menu-item:hover, .ml-pane-menu .ml-menu-item:focus-visible { background: rgba(255, 255, 255, 0.12); }
+.ml-pane-menu .ml-menu-item:focus-visible { outline-color: var(--ml-media-accent); }
+.ml-pane-menu .ml-menu-item.active { color: var(--ml-media-accent); }
+.ml-pane-menu .ml-menu-item.active::after { content: "✓"; margin-left: auto; color: var(--ml-media-accent); font-weight: 800; }
+.ml-pane-menu .ml-menu-sep { background: rgba(255, 255, 255, 0.12); }
+.ml-menu-head { display: flex; justify-content: space-between; gap: 8px; padding: 5px 9px 3px; font-size: var(--fs-tiny); font-weight: 700; color: rgba(255, 255, 255, 0.6); }
+.ml-menu-head span { color: rgba(255, 255, 255, 0.85); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ml-more-pane .ml-narrow-only { display: none; }
+/* 패인 전체 화면 */
+.ml-pane:fullscreen { border-radius: 0; outline: 0; }
+/* 좁은 패인 — 덜 쓰는 버튼은 ⋯ 로. 위 막대도 아래 막대와 같은 520 에서 접는다(라이브로·채팅·정보·다시 연결은 ⋯ 에 늘 있다) —
+   520~380 구간 위 막대에 30px 아이콘 7개가 들어가 제목 칸이 100px 남짓만 남았다. */
+@container (max-width: 520px) {
+  .ml-pane-bar .ml-sec, .ml-pane-top .ml-sec { display: none; }
+  .ml-more-pane .ml-narrow-only { display: flex; }
+  .ml-pane-stats .stat-acc { display: none; }
+}
+@container (max-width: 380px) {
+  /* 화질 상한(≤360p)은 남긴다 — 4개 이상이라 상한이 걸리는 패인이 바로 이 크기였다(감사 UX-H17) */
+  .ml-pane-title, .ml-pane-stats .stat-uptime { display: none; }
+  .ml-pane-avatar img { width: 30px; height: 30px; }
+  .ml-pane-name { font-size: var(--fs-footnote); }
+  .ml-pane-btn, .ml-pane-close { width: 26px; height: 26px; }
+  .ml-pane-close { margin-left: 4px; }
+  .ml-pane-btn svg { width: 16px; height: 16px; }
+}
+/* 좁은 패인 — 아바타·제목·지표는 접고 채널 이름 한 줄은 140px 까지 남긴다(예전엔 260px 아래에서 이름까지 사라져 어느 채널인지 몰랐다, 감사 UX-H16) */
+@container (max-width: 260px) { .ml-pane-avatar, .ml-pane-text > :not(.ml-pane-line) { display: none; } .ml-pane-text { justify-content: center; } }
+@container (max-width: 140px) { .ml-pane-text { display: none; } }
+/* 포커스 메인 패인은 큰 막대·큰 아이콘 */
+.ml-stage.ml-focus .ml-pane.ml-first .ml-pane-btn, .ml-stage.ml-focus .ml-pane.ml-first .ml-pane-close { width: 34px; height: 34px; }
+.ml-stage.ml-focus .ml-pane.ml-first .ml-pane-btn svg { width: 20px; height: 20px; }
+.ml-stage.ml-focus .ml-pane.ml-first .ml-pane-bar { padding: 36px 12px 8px; }
+
+/* 라이브 메뉴 단독 보기(원본 시청 모드) — 같은 패인을 무대 하나로, 배치 도구는 숨기고 채널 추가만 남긴다 */
+.page-multilive.as-watch .ml-more, .page-multilive.as-watch .ml-count { display: none; }
+.page-multilive.as-watch .ml-watch-btn { display: none !important; }
+/* 단독 보기에서 '이 채널만 크게'(data-ml="single")는 무대 패인의 '화면 넓게'가 된다 — 켜짐은 눌림 색으로 */
+.page-multilive.as-watch .ml-pane-btn[data-ml="single"][aria-pressed="true"] { color: var(--ml-media-accent, var(--media-accent)); }
+/* 라이브 단독 무대 — 멀티라이브의 다른 채널로 바꿔 보기 */
+.ml-watch-picker {
+  display: flex; align-items: stretch; gap: 2px; min-width: 0; height: 30px; padding: 2px; overflow-x: auto; scrollbar-width: none;
+  border-radius: var(--radius-sm); background: var(--surface-elevated); border: 1px solid var(--border-subtle);
+}
+.ml-watch-picker[hidden] { display: none; }
+.ml-watch-picker::-webkit-scrollbar { display: none; }
+/* 칩이 넘치면 가려진 쪽 끝을 흐리게(multilive.js 가 fade-* 를 단다) */
+.ml-watch-picker.fade-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.ml-watch-picker.fade-start { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.ml-watch-picker.fade-start.fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+/* 채널 칩 — 옆의 [라이브|멀티라이브] 전환과 같은 한 판(세그먼트) 안에 칩을 늘어놓는다. 칩마다 테두리·채움을 두던 것은
+   알약이 여러 개 떠 보여 어수선했다. 고른 칩만 떠 있는 판 + 아바타 초록 링, 나머지는 글자와 아바타만.
+   글씨는 13px, 이름이 길면 말줄임(전체 이름은 title) — 지금 보는 칩은 더 넓게 보여 준다. */
+.ml-watch-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; max-width: 136px; padding: 0 11px 0 4px;
+  border: 0; border-radius: var(--radius-xs); background: transparent;
+  color: var(--text-secondary); font-size: var(--fs-caption); font-weight: 500; line-height: 1;
+}
+.ml-watch-chip:hover:not(.active) { color: var(--text-primary); background: var(--hover); }
+.ml-watch-chip:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.ml-watch-chip.active { max-width: 200px; color: var(--primary-text); font-weight: 600; background: var(--primary-dim); box-shadow: none; }
+.ml-watch-chip .vbadge { margin-left: -3px; }
+.ml-watch-chip img, .ml-watch-dot { width: 20px; height: 20px; border-radius: 50%; flex: none; object-fit: cover; }
+.ml-watch-chip.active img, .ml-watch-chip.active .ml-watch-dot { box-shadow: 0 0 0 2px var(--primary); }
+.ml-watch-dot { background: var(--surface-overlay); }
+.ml-watch-chip .ellipsis { min-width: 0; padding-block: 2px; }
+/* 다듬기(2026-10-31) — 고른 판이 칩 사이를 옮겨 갈 때 부드럽게, 고르지 않은 칩의 아바타는 조금 가라앉혔다가 올리면 또렷하게.
+   고른 칩의 링은 아바타에서 한 칸 띄운 초록 링(바탕색 2px + 초록 2px) — 붙은 링보다 가볍다. 아바타 20 + 링 4 = 28 로 줄(30) 안. */
+.ml-watch-chip { transition: background-color .18s var(--ease-out), color .18s var(--ease-out), box-shadow .18s var(--ease-out); }
+.ml-watch-chip img, .ml-watch-dot { transition: opacity .18s var(--ease-out), filter .18s var(--ease-out), box-shadow .18s var(--ease-out); }
+.ml-watch-chip:not(.active) img { opacity: .78; filter: saturate(.75); }
+.ml-watch-chip:not(.active):is(:hover, :focus-visible, [aria-describedby]) img { opacity: 1; filter: none; }
+.ml-watch-chip:not(.active)[aria-describedby] { color: var(--text-primary); background: var(--hover); }
+.ml-watch-chip.active img, .ml-watch-chip.active .ml-watch-dot { box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 4px var(--primary); }
+.ml-watch-chip.active { padding-left: 6px; gap: 8px; }
+
+/* 칩은 4개씩만(multilive.js CHIP_WINDOW) — 창 밖 칩은 숨기고 양끝에 가려진 개수 "+N". 휠로 한 칸씩 넘긴다. */
+.ml-watch-tab[hidden], .ml-watch-more[hidden] { display: none; }
+.ml-watch-more {
+  flex: none; align-self: center; height: 22px; min-width: 26px; padding: 0 6px; border: 0; border-radius: var(--radius-xs);
+  background: var(--hover); color: var(--text-tertiary); font-size: var(--fs-tiny); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: color .15s var(--ease-out), background-color .15s var(--ease-out);
+}
+.ml-watch-more.start { margin-right: 2px; }
+.ml-watch-more.end { margin-left: 2px; }
+.ml-watch-more:hover { color: var(--text-primary); background: var(--surface-overlay); }
+.ml-watch-tab.enter-end { animation: ml-chip-enter-end .2s var(--ease-out); }
+.ml-watch-tab.enter-start { animation: ml-chip-enter-start .2s var(--ease-out); }
+@keyframes ml-chip-enter-end { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes ml-chip-enter-start { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .ml-watch-tab { animation: none !important; }
+}
+
+/* 채널 닫기(×) — 칩과 나란한 단추를 칩의 아바타 자리(왼쪽 4px, 지금 보는 칩은 6px)에 겹쳐 둔다. 평소엔 숨었다가 칩에
+   마우스를 올리거나 칩·× 에 초점이 오면 아바타가 사라지고 그 자리에 × 가 뜬다(브라우저 탭의 파비콘 → ×).
+   칩 폭은 그대로라 칩 줄이 흔들리지 않는다. 지금 보는 칩은 아바타처럼 초록 링을 그대로 두른다. */
+.ml-watch-tab { position: relative; flex: none; display: flex; align-items: stretch; min-width: 0; }
+.ml-watch-close {
+  position: absolute; left: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface-overlay); color: var(--text-secondary); cursor: pointer;
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s var(--ease-out), color .15s var(--ease-out), background-color .15s var(--ease-out);
+}
+.ml-watch-close svg { width: 11px; height: 11px; }
+.ml-watch-tab.active .ml-watch-close { left: 6px; box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 4px var(--primary); }
+.ml-watch-tab:is(:hover, :focus-within) .ml-watch-close { opacity: 1; pointer-events: auto; }
+.ml-watch-tab:is(:hover, :focus-within) .ml-watch-chip :is(img, .ml-watch-dot) { opacity: 0; }
+.ml-watch-close:hover { color: var(--error); }
+.ml-watch-close:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 1px; }
+/* × 위에 있어도 칩은 가리킨 모양을 유지한다(× 는 칩의 형제라 칩의 :hover 가 풀린다). */
+.ml-watch-tab:hover .ml-watch-chip:not(.active) { color: var(--text-primary); background: var(--hover); }
+
+/* ── 라이브 머리줄 재배치(2026-11-20) ──
+   예전: [라이브|멀티라이브] ……(빈칸)…… [칩 4개] ……(빈칸)…… [+ 채널 추가] — 넓은 창에서 세 묶음이 멀리 떨어지고 이름이 잘렸다.
+   지금: [라이브|멀티라이브] │ [칩 … 머리줄 폭에 따라 2~8개] [+ 채널 추가] ……(창 끌기 빈칸)
+   브라우저 탭처럼 "어떤 채널을 볼지(전환·추가·닫기)"는 이 줄, "지금 채널의 정보·동작"은 영상 위 상단 바(ml-watch.js)가 맡는다.
+   멀티라이브 보기(칩 줄 없음)의 머리줄은 그대로다. */
+/* 오른쪽 배치(2026-11-20, 사용자 요청 "머리줄 버튼을 우측에" — 시안 B): [아이콘·라이브|멀티라이브] ……(창 끌기 빈칸)…… [칩 … +N] [+ 채널 추가]
+   제목·전환 스위치는 라이브 목록·멀티라이브 화면과 같은 자리에 두고, 채널을 고르는 묶음만 오른쪽 끝으로 — 채널 추가 단추도
+   멀티라이브 보기와 같은 자리(오른쪽 끝에서 10px)다. 빈칸이 줄 때 가장 먼저 줄고(기본 폭 0), 탭 순서는 DOM 그대로(전환 → 칩 → 추가). */
+.page-multilive.as-watch .ml-watch-picker { order: 2; flex: 0 1 auto; }
+.page-multilive.as-watch .ml-toolbar { order: 3; margin-right: 10px; }
+/* 이름 폭 — 넓은 머리줄에서는 잘리지 않게 넉넉히(전체 이름은 미리보기 말풍선·title) */
+.ml-watch-chip { max-width: 168px; }
+.ml-watch-chip.active { max-width: 250px; } /* 소리 그림(18px)만큼 더 */
+@container ml-header (min-width: 1181px) { .ml-watch-chip { max-width: 200px; } .ml-watch-chip.active { max-width: 290px; } }
+@container ml-header (max-width: 600px) { .ml-watch-chip { max-width: 120px; } .ml-watch-chip.active { max-width: 178px; } }
+/* 아바타 + 상태 점(연결 중 주황·방송 종료 회색·오류 빨강). 재생 중이면 점이 없다. × 가 뜨면 점도 비킨다. */
+.ml-watch-av { position: relative; flex: none; display: inline-grid; }
+.ml-watch-st { position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; display: none; box-shadow: 0 0 0 2px var(--surface-elevated); }
+.ml-watch-chip.active .ml-watch-st { box-shadow: 0 0 0 2px var(--surface-base); }
+:is(.st-loading, .st-idle) .ml-watch-st { display: block; background: var(--accent-orange); }
+.st-offline .ml-watch-st { display: block; background: var(--text-tertiary); }
+.st-error .ml-watch-st { display: block; background: var(--error); }
+.ml-watch-tab.st-offline .ml-watch-chip:not(.active) .ellipsis { color: var(--text-tertiary); }
+.ml-watch-tab:is(:hover, :focus-within) .ml-watch-st { opacity: 0; }
+.ml-watch-state[hidden], .ml-watch-snd[hidden] { display: none; }
+/* 소리가 나는 채널 — 고른 칩은 늘(켜짐·음소거), 나머지는 들릴 때만. 그림과 낭독 이름으로 알리고 색은 거들 뿐이다. */
+.ml-watch-snd { flex: none; display: inline-grid; margin-left: -2px; color: var(--primary-text); }
+.ml-watch-snd[data-snd="off"] { color: var(--text-tertiary); }
+.ml-watch-snd svg { width: 14px; height: 14px; }
+.ml-watch-state { flex: none; font-size: var(--fs-micro); font-weight: 600; color: var(--text-tertiary); }
+/* "+N" — 이제 넘침 메뉴를 여는 단추(탭 순서에 있다) */
+.ml-watch-more:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; color: var(--text-primary); }
+.ml-watch-more[aria-expanded="true"] { color: var(--text-primary); background: var(--surface-overlay); }
+/* 넘침 메뉴 — 가려진 채널(아바타·이름·방송 제목·상태/시청자). 위치는 multilive.js placeChipOverflow + fitPopover. */
+/* transition-property: none — 모션 줄이기의 전역 0.01ms 전환(app.css, 기본 속성 all)이 기준점 left·top 에도 걸려, 바로 잰 fitPopover 가
+   옮기기 전 자리(머리줄 왼쪽 끝)를 보고 넘침을 놓쳤다. */
+.ml-wo-anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 60; transition-property: none; }
+.ml-watch-overflow { position: absolute; left: 0; top: 0; z-index: 60; transition-property: none; min-width: 248px; max-width: 340px; max-height: 60vh; overflow-y: auto; padding: 5px; border-radius: var(--radius-md);
+  background: var(--surface-popover); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg); }
+.ml-watch-overflow[hidden] { display: none; }
+.ml-wo-item { gap: 10px; padding: 6px 9px; }
+.ml-wo-item .ml-watch-av img, .ml-wo-item .ml-watch-dot { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: block; }
+.ml-wo-item .ml-watch-dot { background: var(--surface-overlay); }
+.ml-wo-item .ml-watch-st { box-shadow: 0 0 0 2px var(--surface-popover); }
+.ml-wo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ml-wo-name { font-size: var(--fs-footnote); font-weight: 600; color: var(--text-primary); }
+.ml-wo-title { font-size: var(--fs-tiny); color: var(--text-secondary); }
+.ml-wo-state[hidden] { display: none; }
+.ml-wo-state { flex: none; margin-left: auto; font-size: var(--fs-tiny); font-weight: 600; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+
+/* ── 채널 칩 미리보기 말풍선(ml-chip-peek.js) — 칩 바로 아래, 꼬리가 칩 가운데를 가리킨다 ── */
+.ml-peek {
+  /* --z-float — 호버 말풍선이 팔레트·토스트·시트(150·200)까지 덮지 않게(예전 --z-overlay 1000) */
+  position: fixed; z-index: var(--z-float); pointer-events: none; box-sizing: border-box;
+  --peek-bg: var(--surface-overlay); --peek-line: var(--border);
+  padding: 6px; border-radius: var(--radius-ml); background: var(--peek-bg); border: 1px solid var(--peek-line);
+  box-shadow: var(--shadow-lg); transform-origin: var(--tail-x, 50%) -10px;
+  /* 가로 자리는 JS 가 translate 로 준다(ml-chip-peek.js place) — left 전환은 프레임마다 배치를 다시 했다(42차). 처음 열 때는
+     display:none 에서 나와 전환 없이 그 자리에, 옆 칩으로 옮길 때만 미끄러진다. 떠오르는 .in 은 transform 이라 겹치지 않는다. */
+  left: 0; transition: translate .16s var(--ease-out);
+}
+.ml-peek[hidden] { display: none; }
+/* 어두운 테마는 머리줄(유리)과 구분되게 한 단 밝은 판, 밝은 테마는 흰 판 */
+:root[data-theme="light"] .ml-peek { --peek-bg: var(--surface-base); --peek-line: var(--border-subtle); }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] .ml-peek { --peek-bg: var(--surface-base); --peek-line: var(--border-subtle); } }
+.ml-peek.in { animation: ml-peek-in .18s var(--ease-out); }
+@keyframes ml-peek-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+/* 꼬리 — 말풍선과 같은 바탕·테두리의 마름모 반쪽 */
+.ml-peek::before {
+  content: ""; position: absolute; top: -6px; left: -6px; translate: var(--tail-x, 0px) 0; width: 11px; height: 11px;
+  background: var(--peek-bg); border-left: 1px solid var(--peek-line); border-top: 1px solid var(--peek-line);
+  border-top-left-radius: 3px; transform: rotate(45deg); transition: translate .16s var(--ease-out);
+}
+.ml-peek-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; background: #000; }
+.ml-peek-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ml-peek-blank { position: absolute; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--primary) 22%, #111), #0b0b0d 70%); }
+.ml-peek-blank img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(255, 255, 255, .12); }
+.ml-peek-badges { position: absolute; z-index: 2; top: 7px; left: 7px; display: flex; gap: 5px; }
+.ml-peek-live, .ml-peek-viewers { height: 19px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 6px; border-radius: var(--radius-xxs); font-size: var(--fs-tiny); font-weight: 700; line-height: 1; color: #fff; }
+.ml-peek-live { background: var(--live-badge, #e5262b); letter-spacing: .3px; }
+.ml-peek-live.ended { background: rgba(0, 0, 0, 0.7); letter-spacing: 0; }
+.ml-peek-viewers { background: rgba(0, 0, 0, .62); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ml-peek-viewers svg { width: 12px; height: 12px; }
+.ml-peek-thumb.preview-loading::after { z-index: 3; }
+.ml-peek-body { padding: 9px 6px 5px; display: flex; flex-direction: column; gap: 7px; }
+.ml-peek-title { font-size: var(--fs-caption); font-weight: 650; line-height: 1.35; color: var(--text-primary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.ml-peek-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-footnote); color: var(--text-secondary); }
+.ml-peek-name img { width: 18px; height: 18px; border-radius: 50%; flex: none; object-fit: cover; }
+.ml-peek-name .ellipsis { min-width: 0; flex: 0 1 auto; }
+.ml-peek-name em { margin-left: auto; flex: none; font-style: normal; font-size: var(--fs-tiny); color: var(--text-tertiary); }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .ml-peek, :root[data-motion="reduced"] .ml-peek::before { animation: none; transition: none; }
+}
+/* [55차 C] OS 동작 줄이기도 앱 '절약'처럼 전환을 끈다 — 시간만 0.01ms 로 줄이는 전역 규칙은 이미 도는 이동을 끝까지 두었다(감사 1938-CSS01). */
+@media (prefers-reduced-motion: reduce) { .ml-peek, .ml-peek::before { animation: none; transition: none; } }
+/* 단독 무대의 오버레이 채팅(z 6)이 패인 ⚙·⋯ 메뉴를 덮었다 — 메뉴는 패인 쌓임 맥락 안이라 z 로는 못 올린다. 채팅 왼쪽으로 비켜 연다. */
+.page-multilive.as-watch .ml-body.chat-overlay .ml-pane-menu { right: min(calc(var(--overlay-w, 320px) + 28px), calc(100% - 186px)); }
+/* 단독 보기 ⋯ 는 더 넓다(min 220px) — 예전 170px 기준(186px)이면 좁은 무대(약 568px 이하)에서 왼쪽 끝이 패인 밖으로 잘렸다.
+   폭은 패인 안(좌우 8px)으로 묶는다. */
+.page-multilive.as-watch .ml-body.chat-overlay .ml-pane.ml-single-target .ml-more-pane { right: min(calc(var(--overlay-w, 320px) + 28px), calc(100% - 236px)); }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane { max-width: calc(100% - 16px); }
+/* 단독 보기 ⚙(무대 도구, min 236px)도 그 폭 기준으로 비킨다 — 170px 기준(186px)이면 채팅을 넓힐 때 왼쪽이 패인 밖으로 잘렸다(40차 T-D10).
+   패인이 그보다 좁으면 패인 안(좌우 8px)으로 줄인다. */
+.page-multilive.as-watch .ml-body.chat-overlay .ml-pane.ml-single-target .ml-gear-menu.ml-stage-tools { right: max(8px, min(calc(var(--overlay-w, 320px) + 28px), calc(100% - 252px))); }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-gear-menu.ml-stage-tools { min-width: min(236px, calc(100% - 16px)); }
+
+/* 패인 볼륨 슬라이더 키보드 초점 */
+.ml-vol .ml-vol-range:focus-visible { outline: 2px solid var(--ml-media-accent); outline-offset: 2px; border-radius: 2px; }
+
+/* ── 패인·채팅 그림자 (2026-10-26 리디자인) ──
+   테두리 선은 없다 — 영상·채팅 뒤에 채널 색조(--ml-hue, multilive.js)를 섞은 그림자만 은은하게 깐다.
+   · 모든 패인: 아래로 떨어지는 중립 그림자 + 채널 색 번짐을 옅게.
+   · 선택 패인(채팅이 오른쪽에 떠 있다): 같은 색 번짐을 조금 더 짙고 넓게 — 선 없이 어느 패인인지 보인다.
+   · 채팅: 선택 패인과 같은 색 그림자로 둘을 잇는다.
+   · 소리: 배지(.ml-pane-sound). 채널 색은 패인 아바타 링·통합 채팅 줄 색과도 같다.
+   그림자는 정적으로만 — 크기 애니메이션은 영상 위를 매 프레임 다시 그린다. 페이지 여백(8px) 안에 들게 번짐을 작게 둔다.
+   다크(기본)는 어두운 바탕에서 빛처럼 보이게 밝은 파스텔 색조를 더 짙게, 검은 그림자는 옅게(색을 덮지 않게).
+   라이트는 어두운 색조를 옅게. */
+.ml-pane, .ml-chat, .studio-mix {
+  --ml-ring: hsl(var(--ml-hue, 158) 85% 66%); --ml-glow: hsl(var(--ml-hue, 158) 100% 78%);
+  --ml-drop: rgba(0, 0, 0, 0.28); --ml-glow-a: 26%; --ml-glow-sel: 46%;
+}
+:root[data-theme="light"] :is(.ml-pane, .ml-chat, .studio-mix) {
+  --ml-ring: hsl(var(--ml-hue, 158) 75% 44%); --ml-glow: hsl(var(--ml-hue, 158) 75% 50%);
+  --ml-drop: rgba(15, 20, 30, 0.14); --ml-glow-a: 14%; --ml-glow-sel: 30%;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] :is(.ml-pane, .ml-chat, .studio-mix) {
+    --ml-ring: hsl(var(--ml-hue, 158) 75% 44%); --ml-glow: hsl(var(--ml-hue, 158) 75% 50%);
+    --ml-drop: rgba(15, 20, 30, 0.14); --ml-glow-a: 14%; --ml-glow-sel: 30%;
+  }
+}
+.ml-pane {
+  box-shadow: 0 2px 6px var(--ml-drop), 0 3px 10px -2px color-mix(in srgb, var(--ml-glow) var(--ml-glow-a), transparent);
+}
+.ml-pane.selected, .ml-chat.tinted {
+  box-shadow: 0 2px 6px var(--ml-drop), 0 3px 12px -1px color-mix(in srgb, var(--ml-glow) var(--ml-glow-sel), transparent);
+}
+.ml-chat:not(.tinted) { box-shadow: 0 2px 6px var(--ml-drop); }
+/* 패인이 하나만 보일 때(한 채널 크게·라이브 단독 보기)는 고를 것이 없으니 선택 강조 없이 옅은 색 그림자만. */
+.ml-stage.ml-n1 .ml-pane, .ml-stage.ml-single .ml-pane, .page-multilive.as-watch .ml-pane,
+.page-multilive.as-watch .ml-chat.tinted {
+  box-shadow: 0 2px 6px var(--ml-drop), 0 3px 10px -2px color-mix(in srgb, var(--ml-glow) var(--ml-glow-a), transparent);
+}
+.ml-pane:fullscreen { box-shadow: none; }
+/* 선택(채팅 연결) 패인 — 그림자 농도 차이만으로는 거의 보이지 않았다(WCAG 1.4.11 미달). 안쪽 2px 링을 되살리고 그림자는 보조로.
+   링은 바깥쪽이 페이지 바탕, 안쪽이 검은 영상에 닿는다 — 다크는 밝은 채널색(L 66%)이라 검은 영상에 대해,
+   라이트는 어두운 채널색(L 34%)이라 흰 바탕에 대해 어느 색조든 3:1 을 넘는다(노랑 계열 포함). 막대(z 3) 위에 그린다. */
+.ml-pane { --ml-sel-ring: var(--ml-ring); }
+:root[data-theme="light"] .ml-pane { --ml-sel-ring: hsl(var(--ml-hue, 158) 80% 34%); }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .ml-pane { --ml-sel-ring: hsl(var(--ml-hue, 158) 80% 34%); }
+}
+/* [53차] 선택 고리는 고른 패인에만 둔다 — 예전엔 패인마다 패인 크기의 투명 레이어(투명도 0)를 쥐고, 배치가 바뀌면 새 크기로 다시 그렸다
+   (4K 메인 약 9MB). 나타날 때의 흐림은 @starting-style 로 그대로. */
+.ml-pane::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--ml-sel-ring); opacity: 1; transition: opacity .15s var(--ease-out); display: none; }
+.ml-pane.selected::after { display: block; }
+@starting-style { .ml-pane.selected::after { opacity: 0; } }
+/* [45차] 포커스 메인 바꾸기·배치 전환 중(.ml-moving, multilive.js render → 전환 끝)에는 그림자·선택 테두리를 바로 바꾼다.
+   메인을 바꾸면 선택도 함께 옮겨 가 두 패인의 그림자 전환(.26s)과 테두리 투명도 전환(.15s)이 340ms 이동과 겹쳤다.
+   - 그림자 전환은 움직이는 패인 레이어를 매 프레임 다시 그렸다. 4K 의 메인 패인은 약 2000×1125(장치 픽셀 225만)이다.
+   - 테두리 전환은 2px 고리 하나를 흐리려고 패인 크기만 한 투명 레이어를 새로 만들었다.
+   둘 다 화면 해상도에 비례해 무거워진다. 이동하는 패인 자체가 커지고 줄어 선택이 옮겨 간 것이 보이므로, 바로 바꿔도 끊겨 보이지 않는다. */
+.ml-stage.ml-moving > .ml-pane, .ml-stage.ml-moving > .ml-pane::after { transition: none; }
+/* [55차 C] 옆 채팅 칸의 선택 색 그림자도 바로(multilive.js 가 전환 동안 .ml-chat 에도 ml-moving 을 단다, 감사 1249-CSS02). */
+.ml-chat.ml-moving, .ml-chat.ml-moving .ml-mc-cell { transition: none; }
+/* [45차] 여러 패인 배치에서는 패인을 처음부터 합성 레이어로 둔다. 예전엔 FLIP 이 걸릴 때 레이어를 새로 만들어 패인 크기만큼
+   그리고, 끝나면 레이어를 걷어 무대 바탕을 다시 그렸다. 전환마다 모션의 첫 프레임과 끝 프레임(전환 끝에 미룬 일과 같은 프레임)에
+   화면 해상도에 비례하는 그리기가 두 번 끼었다. 이동 중과 같은 레이어 구조를 늘 유지할 뿐이며, 패인 안 쌓임은 이동 중과 같다.
+   한 패인(ml-n1)·단독 보기·한 채널 크게(ml-single)에서는 옮길 패인이 없어 걸지 않는다. */
+/* [50차] 45차의 패인 상시 합성 레이어(will-change)를 걷었다 — 48차부터 이동은 스냅숏 판이 맡아 패인 자체는 움직이지 않는다.
+   패인마다 쥔 레이어(4K 메인 약 9MB)와 매 합성의 겹쳐 그리기만 남아 있었다. */
+/* [46차] 이동 중에는 패인 위·아래 막대(호버로 떠 있는 제목·단추)를 잠깐 걷는다. 모양 맞춘 이동은 상자를 가로·세로 따로 늘여
+   막대의 글자·단추가 납작하거나 길쭉하게 보였다. 영상·로더·상태 판만 반대 배율로 제 비율을 지킨다(ml-motion.js COUNTER).
+   전환이 끝나면(.ml-moving 해제) 호버 중이면 원래 전환으로 다시 나타난다. */
+/* 막대가 떠 있던 패인에만 건다(.ml-bars-off, multilive.js render) — 무대에 걸면 전환마다 모든 패인의 막대·단추 스타일을 다시 계산했다. */
+.ml-pane.ml-bars-off :is(.ml-pane-top, .ml-pane-bar) { opacity: 0; transition: opacity .08s linear; }
+/* [54차 C] 걷힌 막대는 눌리지도 않게 — 멈춘(.paused)·깨운(.ctl-visible) 패인의 단추는 pointer-events:auto 라, 움직이지 않는 패인의
+   보이지 않는 재생 단추가 전환 중에 눌렸다. 키보드 초점이 막대 안에 있으면 막대를 그대로 보인다(Tab 으로 닿은 단추가 보이게). */
+.ml-pane.ml-bars-off :is(.ml-pane-top, .ml-pane-bar) :is(button, input, .ml-vol, .ml-pane-avatar) { pointer-events: none; }
+.ml-pane.ml-bars-off :is(.ml-pane-top, .ml-pane-bar):focus-within { opacity: 1; }
+/* [48차] 고스트 이동판 — 패인이 움직이는 동안 그 순간의 영상 한 장(캔버스)만 옮긴다(ml-motion.js playGhostMove). 실제 패인은 새
+   자리에 투명하게 놓였다가 판이 도착하면 그 위로 나타난다. 판은 패인과 같은 검정 바탕·모서리·그림자다. 캔버스는 영상 비율 그대로
+   가운데에 맞춘다(contain). 눌러지지 않는다. */
+/* [50차] 틀은 내용이 없다(바탕·가림·그림자·containment 없음) — 4K 에서 둥근 가림·그림자·paint containment 가 판마다 매 프레임
+   화면 밖 그리기를 만들었다(v0.3.24 실측: 긴 프레임 22개 중 메인 스레드가 막힌 것은 1개 — 합성 쪽 부담). 바탕은 잎 레이어
+   (.ml-ghost-bg, 둥근 모서리 바탕만)이고, 캔버스는 영상 비율대로 상자 안에 맞춰 들어가 가릴 것이 없다. */
+/* [54차 C] 판은 클릭을 받는다(data-ml="select" → 그 판의 패인 고르기) — 눌러지지 않으면 보이는 판 아래의 다른 패인이 골라졌다. */
+.ml-ghost { position: absolute; transform-origin: 0 0; will-change: transform; cursor: pointer; }
+/* [53차] 바탕은 모서리 없는 단색 십자 두 장(각자 레이어) — 칠하지 않는 색 레이어라 전환마다 큰 IOSurface 를 만들지 않는다. */
+.ml-ghost > .ml-ghost-bg { position: absolute; inset: 0 var(--radius-md); background: #000; will-change: opacity; }
+.ml-ghost > .ml-ghost-bg.ml-ghost-bg-v { inset: var(--radius-md) 0; }
+.ml-ghost > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.ml-stage.ml-n1 .ml-pane::after, .ml-stage.ml-single .ml-pane::after, .page-multilive.as-watch .ml-pane::after, .ml-pane:fullscreen::after, .ml-pane.ml-lifted::after { display: none; }
+/* 영상 위 오버레이 채팅은 그림자가 영상에 번지기만 한다. */
+.ml-body.chat-overlay .ml-chat { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+/* 고대비(Windows 고대비 테마 — WebView2 forced-colors) — 엔진이 box-shadow·그라디언트를 지워 ① 선택 패인 링(안쪽 box-shadow)이 사라져
+   어느 패인에 채팅이 붙었는지 알 수 없었고 ② 패인 볼륨 막대는 선·채움이 모두 사라졌고 ③ 위·아래 막대 그늘이 없어 흰 아이콘이 밝은 장면에 묻혔다. */
+@media (forced-colors: active) {
+  .ml-pane.selected::after { box-shadow: none; outline: 2px solid Highlight; outline-offset: -2px; }
+  .ml-drop-ring > i { forced-color-adjust: none; background: Highlight; }
+  .ml-drop-ring > b { border-color: Highlight; }
+  .ml-pane :is(.ml-pane-top, .ml-pane-bar) { background: Canvas; }
+  .ml-pane .ml-pane-top { padding-bottom: 8px !important; }   /* 그늘 자리(34~48px)까지 바탕 띠가 되지 않게 */
+  .ml-pane .ml-pane-bar { padding-top: 6px !important; }
+  .ml-vol .ml-vol-range {
+    forced-color-adjust: none;
+    background: linear-gradient(to right, Highlight var(--fill, 100%), GrayText var(--fill, 100%)) center / 100% 4px no-repeat;
+  }
+  .ml-vol .ml-vol-range::-webkit-slider-thumb { background: ButtonText; box-shadow: 0 0 0 1px Canvas; }
+  .ml-divider:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ml-divider::after { forced-color-adjust: none; background: Highlight; }
+}
+
+/* 패인 ⚙ 메뉴 — 선명도(끔·약·중·강, sharpness.js)·색 보정(밝기·대비·채도) */
+.ml-pane-menu .ml-check { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ml-switch { position: relative; flex: none; width: 28px; height: 16px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.28); transition: background 0.15s ease; }
+.ml-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-on-media, #fff); transition: transform 0.15s ease; }
+.ml-switch.on { background: var(--ml-media-accent, var(--media-accent)); }
+.ml-switch.on::after { transform: translateX(12px); }
+.ml-adjust-row { display: grid; grid-template-columns: 34px 1fr 38px; align-items: center; gap: 6px; padding: 3px 9px; color: var(--text-on-media, #fff); font-size: var(--fs-tiny); }
+.ml-adjust-row input[type="range"] { width: 100%; accent-color: var(--ml-media-accent, var(--media-accent)); }
+.ml-adjust-row output { text-align: right; font-variant-numeric: tabular-nums; opacity: 0.8; }
+/* 단독 보기 무대 패인 ⚙ — 배속·화면 꽉 채우기·자동 밝기·색 보정·이퀄라이저(ml-pane-controls.js setStage) */
+.ml-gear-menu.ml-stage-tools { min-width: 236px; }
+.ml-rate-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 2px 4px; }
+.ml-pane-menu .ml-rate-row .ml-menu-item { justify-content: center; padding: 5px 0; font-size: var(--fs-tiny); font-variant-numeric: tabular-nums; }
+.ml-pane-menu .ml-rate-row .ml-menu-item.active { background: rgba(255, 255, 255, 0.14); font-weight: 700; }
+.ml-pane-menu .ml-rate-row .ml-menu-item.active::after { content: none; }
+.ml-menu-note { margin: 0; padding: 1px 9px 4px; font-size: var(--fs-micro); color: rgba(255, 255, 255, 0.62); }
+/* 선명도 단계 — 배속 줄과 같은 모양, 네 칸. 끔이면 '크게 볼 때만'은 흐리게(누르면 아무 일 없음). 상태 줄은 두 줄까지 감싼다. */
+.ml-rate-row.ml-sharp-row { grid-template-columns: repeat(4, 1fr); }
+.ml-pane-menu .ml-check.is-disabled { opacity: 0.45; cursor: default; }
+.ml-pane-menu .ml-check.is-disabled:hover { background: none; }   /* [69차] 꺼진 항목은 호버 반응 없음 */
+.ml-menu-note.ml-sharpness-note { max-width: 240px; line-height: 1.35; }
+.ml-adjust-row.ml-eq-row { grid-template-columns: 46px 1fr 38px; }
+.ml-eq-row select { grid-column: 2 / 4; min-width: 0; padding: 3px 4px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; }
+.ml-eq-row select option { color: initial; }
+.ml-eq-bands { display: grid; grid-template-columns: repeat(10, 1fr); gap: 1px; padding: 4px 6px 2px; }
+.ml-eq-band { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: var(--fs-micro); color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
+.ml-eq-band input { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 84px; margin: 0; accent-color: var(--ml-media-accent, var(--media-accent)); }
+
+/* 멀티채팅(ml-multichat.js) — 통합·그리드·포커스 보기. 줄·칸 색은 그 패인 테두리와 같은 색조(--lh). */
+.ml-chat .chat-list[hidden], .ml-mc-grid[hidden] { display: none !important; }
+/* [80차] 다크 명도 70% 는 파랑(232~263°)에서 채팅 바탕 #262728 위 3.9:1, '입력 대상' 꼬리표는 3.5:1 이었다 — 78% 면 모든 색조 5.8:1·꼬리표 4.7:1.
+   라이트 28% 는 노랑(60°)이 4.4:1 — 26% 면 흰 바탕 5.2:1·칩 바탕(#f1f2f5) 4.6:1. */
+.ml-chat { --mc-l: 78%; --mc-s: 85%; }
+:root[data-theme="light"] .ml-chat { --mc-l: 26%; --mc-s: 70%; } /* 노랑·연두도 흰 바탕 4.5:1 이상(42% 는 2.2:1, 감사 UX-M08) */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .ml-chat { --mc-l: 26%; --mc-s: 70%; }
+}
+/* 그리드 위 오버레이 채팅은 두 테마 모두 어두운 면 — 라이트의 짙은 명도(28%)는 그 위에서 파랑·보라 계열이 2:1 아래로 묻혔다(25차). 다크 값 그대로 */
+:root .ml-body.chat-overlay .ml-chat { --mc-l: 78%; --mc-s: 85%; }
+.ml-chat .merged-line, .ml-mc-cell { --mc-color: hsl(var(--lh, 0) var(--mc-s) var(--mc-l)); }
+.ml-mc-view { position: relative; flex: none; }
+.ml-mc-menu { min-width: 210px; }
+.ml-mc-menu .ml-menu-item.active { color: var(--primary-text); background: var(--primary-dim); font-weight: 700; }
+.ml-merge-btn.active { color: var(--primary-text); background: var(--primary-dim); }
+
+/* 그리드 — 패인마다 칸. 패널이 넓으면 여러 열, 좁으면 위아래로 고르게. 포커스 — 선택 칸이 위에 크게(3:1). */
+.ml-mc-grid {
+  /* 칸 최소 120px, 넘치면 격자를 스크롤 — 6~9패인에서 칸이 6~40px 로 눌려 채팅을 읽을 수 없었다(감사 UX-H18) */
+  flex: 1; min-height: 0; display: grid; gap: 6px; padding: 6px; overflow-y: auto; overscroll-behavior: contain;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); grid-auto-rows: minmax(120px, 1fr);
+}
+.ml-mc-grid.focus { grid-template-columns: minmax(0, 1fr); }
+.ml-mc-cell {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-md);
+  border: 0; background: var(--surface-base);
+  box-shadow: 0 1px 4px var(--mc-drop), 0 3px 10px -2px color-mix(in srgb, var(--mc-glow) var(--mc-glow-a), transparent);
+  transition: box-shadow .2s var(--ease-out);
+}
+/* 칸도 패인처럼 선 없이 — 채널 색 그림자만, 보내는(선택) 칸은 조금 더 짙게. */
+.ml-mc-cell.selected { box-shadow: 0 1px 4px var(--mc-drop), 0 3px 12px -1px color-mix(in srgb, var(--mc-glow) var(--mc-glow-sel), transparent); }
+/* 다크는 패인처럼 밝은 파스텔 번짐, 라이트는 칸 색 그대로 옅게. */
+.ml-mc-cell { --mc-glow: hsl(var(--lh, 0) 100% 78%); --mc-drop: rgba(0, 0, 0, 0.28); --mc-glow-a: 24%; --mc-glow-sel: 44%; }
+:root[data-theme="light"] .ml-mc-cell { --mc-glow: var(--mc-color); --mc-drop: rgba(15, 20, 30, 0.12); --mc-glow-a: 16%; --mc-glow-sel: 34%; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .ml-mc-cell { --mc-glow: var(--mc-color); --mc-drop: rgba(15, 20, 30, 0.12); --mc-glow-a: 16%; --mc-glow-sel: 34%; }
+}
+.ml-mc-cell-head {
+  flex: none; display: flex; align-items: center; gap: 7px; padding: 6px 9px; min-width: 0; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--mc-color) 8%, transparent); color: var(--text-primary);
+  font: inherit; font-size: var(--fs-footnote); font-weight: 700; text-align: left;
+}
+.ml-mc-cell-head:hover { background: color-mix(in srgb, var(--mc-color) 15%, transparent); }
+.ml-mc-cell-head i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mc-color); }
+/* [80차] 칸 연결 상태(ml-multichat.js markCellState) — 잇는 중은 노란 고리, 끊김은 빨간 점(멀티채팅 칩 mc-dot 과 같은 뜻) */
+.ml-mc-cell[data-state="linking"] .ml-mc-cell-head i { background: transparent; box-shadow: inset 0 0 0 2px var(--warning); }
+.ml-mc-cell[data-state="down"] .ml-mc-cell-head i { background: var(--error); }
+.ml-mc-cell-head .vbadge { margin-left: -3px; }
+.ml-mc-cell-head span { flex: 1; min-width: 0; }
+.ml-mc-cell-send { display: none; flex: none; padding: 1px 6px; border-radius: var(--radius-pill); font-size: var(--fs-micro); font-weight: 600; color: var(--mc-color); background: color-mix(in srgb, var(--mc-color) 12%, transparent); }
+.ml-mc-cell.selected .ml-mc-cell-send { display: inline; }
+/* 함께 보는 채팅의 입력 옆 '○○에게' — 보낼 채널 이름(ml-multichat.js syncSendTo). 좁으면 말줄임. */
+.ml-mc-send-to { flex: 0 1 auto; align-self: center; max-width: 9em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-micro); font-weight: 600; color: var(--primary-text);
+  background: color-mix(in srgb, var(--primary-text) 12%, transparent); }
+.ml-mc-send-to[hidden] { display: none; }
+.ml-mc-cell .chat-list { flex: 1; min-height: 0; }
+/* 둥근 모서리·overflow:hidden 칸 안의 스크롤 목록 — WebKit 이 프로그램으로 내린 스크롤·새 줄을 다시 그리지 않고 멈춘
+   화면으로 남겨 두는 경우가 있어 목록을 자기 레이어로 올린다. */
+.ml-mc-cell .chat-list, .ml-chat .ml-merged-list { transform: translateZ(0); }
+.ml-mc-cell .merged-line { box-shadow: none; padding-left: 0 !important; }
+.ml-mc-grid.focus .ml-mc-cell:not(.main) .chat-line { font-size: .92em; }
+
+/* 라이브 단독 보기 도구(ml-watch.js) — 예전 시청 화면의 스크린샷·북마크·채팅 표시 방식·영상+채팅 전체 화면·새 창 분리.
+   무대에 올린 패인에서만 보인다(멀티라이브 보기에서는 숨김). 좁은 패인은 단축키로, 채팅 표시 방식은 ⋯ 메뉴에도. */
+.ml-pane .ml-watch-only { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-watch-only { display: grid; }
+@container (max-width: 520px) { .page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-bar .ml-watch-only { display: none; } }
+/* 녹화 — 켜지면 단추가 경과 시간·크기만큼 넓어진다. 막대가 숨거나(화면 넓게·전체 화면) 좁아서 단추가 없으면 영상 왼쪽 위 표시가 알린다.
+   점의 모양·깜박임·모션 줄이기는 시청 화면 녹화 단추(.rec-btn)와 같다. */
+.ml-pane-btn.rec-btn.recording { width: auto; padding: 0 9px; grid-auto-flow: column; gap: 7px; }
+.rec-time { font-size: var(--fs-footnote); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-on-media, #fff); }
+.rec-time:empty { display: none; }
+.ml-pane-btn.rec-btn[aria-disabled="true"], .ml-more-pane .ml-menu-item[data-mw="record"][aria-disabled="true"] { opacity: .5; cursor: default; background: none; }
+.ml-rec-badge { position: absolute; top: 12px; left: 12px; z-index: 3; pointer-events: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
+  border-radius: var(--radius-xs); background: rgba(14, 16, 22, .74); font-size: var(--fs-footnote); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ml-rec-badge > :last-child { color: var(--text-on-media, #fff); }
+.ml-rec-badge .rec-dot { width: 9px; height: 9px; }
+.ml-pane.audible .ml-rec-badge { left: 44px; } /* 막대가 숨으면 나오는 소리 표시(.ml-pane-sound) 오른쪽 */
+.ml-rec-badge[hidden] { display: none; }
+/* 시간까지 넣으면 막대가 넘치는 너비 — 단추는 점만 두고 시간은 영상 위 표시가 맡는다. */
+@container (max-width: 660px) { .ml-pane-btn.rec-btn.recording { width: 30px; padding: 0; } .ml-pane-btn.rec-btn .rec-time { display: none; } }
+@container (min-width: 660.02px) {
+  .ml-pane:is(.ctl-visible, .paused) .ml-rec-badge,
+  .page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) .ml-rec-badge { display: none; }
+}
+.ml-pane-btn[data-mw="chatmode"].active { color: var(--ml-media-accent, var(--media-accent)); }
+
+/* 단독 시청 — 영상 위에는 더 보기와 닫기만 남긴다. 채널 동작은 하단 카드와 더 보기로 나눈다. */
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-top > :is(
+  .ml-pane-avatar, .ml-pane-text, .ml-drag, button[data-ml="select"], button[data-ml="info"],
+  button[data-ml="retry"], .grow
+) { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-top {
+  left: auto; right: 10px; top: 10px; padding: 2px; gap: 2px; border-radius: var(--radius-md);
+  background: rgba(14, 16, 22, .74); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+}
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-top > :is([data-mp="more"], .ml-pane-close) {
+  margin: 0; border-radius: var(--radius-ms); width: 30px; height: 30px;
+}
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane { top: 50px; right: 10px; }
+/* 메뉴는 위 단추 묶음(44px)과 아래 막대(44px) 사이에만 — 여는 쪽 여백만 빼서 낮은 창에서 ⋯ 메뉴가 재생 막대를, ⚙ 메뉴가 ⋯·닫기를 덮었다.
+   모자라면 메뉴 안에서 굴린다. 아주 낮은 패인에서도 두 줄은 보이게 120px 은 남긴다. */
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-gear-menu { bottom: 50px; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-menu { max-height: max(120px, calc(100% - 100px)); overscroll-behavior: contain; }
+/* 상태 판이 떠 있으면 판의 단추 하나로 — 끝난 영상은 멈춘 상태라 가운데 재생·'일시정지됨'이 '다시 연결'에 겹쳤고, 소리 배지가 남았다. */
+.page-multilive.as-watch .ml-pane.ml-single-target.has-state :is(.ml-center-play, .ml-paused-label, .ml-live-pill, .ml-live-now), .page-multilive.as-watch .ml-pane.ml-single-target.state-stopped .ml-pane-sound { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target.state-stopped .ml-rec-badge { left: 12px; }
+/* 화면 넓게·전체 화면 — 아래 정보 칸이 없는 보기에서만, 막대가 나올 때 방송 제목과 채널을 왼쪽 위에(그리드 패인의 위 막대와 같은 바탕·글자).
+   보통 보기는 정보 칸이 바로 아래라 단추만 둔다. */
+.page-multilive.as-watch .ml-pane.ml-single-target:is(.watch-wide *, .ml-body:fullscreen *, :fullscreen) .ml-pane-top {
+  left: 0; right: 0; top: 0; padding: 12px 12px 40px 16px; gap: 2px; border-radius: 0; box-shadow: none;
+  /* 둘째 줄(채널)은 막대 높이의 55% 근처 — 공용 그늘(45% 에서 .55)로는 흰 장면 위에서 3.3:1 이었다. 글자까지만 짙게, 끝은 그대로 사라진다. */
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.68) 58%, rgba(0, 0, 0, 0.24) 80%, transparent);
+}
+@media (forced-colors: active) { .page-multilive.as-watch .ml-pane.ml-single-target:is(.watch-wide *, .ml-body:fullscreen *, :fullscreen) .ml-pane-top { padding-bottom: 12px; background: Canvas; } }
+.page-multilive.as-watch .ml-pane.ml-single-target:is(.watch-wide *, .ml-body:fullscreen *, :fullscreen) .ml-pane-top > .ml-pane-text { display: flex; margin-right: 12px; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-statrow { display: none; }
+@container (max-width: 660px) { .page-multilive.as-watch .ml-pane.ml-single-target:is(.watch-wide *, .ml-body:fullscreen *, :fullscreen):is(.ctl-visible, .paused) .ml-rec-badge { top: 58px; left: 16px; } } /* 녹화 표시는 제목 아래로 */
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-grid-only { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-menu-item[hidden] { display: none !important; }
+.ml-pane-btn[data-mw="fav"].on { color: #ffd84d; }
+/* 지표 줄 — 칩(.ml-pane-stats) 뒤에 화질·지연 배지. 칩은 상태가 올 때마다 다시 그려지므로 배지는 바깥 형제다. */
+/* 지표 칩과 배지를 한 줄 흐름으로 — 칩 묶음은 display: contents 라 칩·배지가 같은 줄에 놓이고, 한 줄에 다 못 들면 덜 중요한
+   누적 칩(order 2)이 먼저 숨은 둘째 줄로 빠진다(예전처럼 max-height + overflow). 배지는 경과 뒤·누적 앞(order 1). */
+.ml-pane-statrow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; max-height: 20px; overflow: hidden; }
+.ml-pane-statrow .ml-pane-stats { display: contents; }
+.ml-pane-stats .stat-acc { order: 2; }
+.ml-q-badge { order: 1; flex: none; height: 20px; padding: 0 7px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: var(--radius-xxs);
+  background: var(--chip-on-media, rgba(0, 0, 0, 0.55)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); color: var(--text-on-media, #fff);
+  font-size: var(--fs-tiny); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; text-shadow: none; }
+.ml-q-badge .ml-q-lat { font-weight: 600; color: var(--text-on-media-muted, rgba(255, 255, 255, 0.72)); }
+.ml-q-badge .ml-q-res:empty, .ml-q-badge .ml-q-lat:empty { display: none; }
+.ml-q-badge .ml-q-res:not(:empty) + .ml-q-lat:not(:empty)::before { content: "·"; margin-right: 6px; opacity: 0.6; }
+.ml-q-badge:hover { background: rgba(255, 255, 255, 0.2); }
+.ml-q-badge.behind { box-shadow: inset 0 0 0 1px #ffb020; }
+.ml-q-badge.behind .ml-q-lat { color: #ffcf66; }
+.ml-q-badge:focus-visible { outline: 2px solid var(--ml-media-accent); outline-offset: -2px; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-q-badge { display: inline-flex; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-q-badge[hidden] { display: none; }
+@container (min-width: 760px) { .ml-pane-statrow { gap: 6px; max-height: 22px; } }
+@container (min-width: 760px) { .ml-q-badge { height: 22px; padding: 0 8px; border-radius: var(--radius-xs); font-size: var(--fs-footnote); } }
+/* ⋯ 메뉴 — 단독 보기는 채널·방송·보기 묶음 이름과 단축키를 보인다. 접힌 상단 동작은 모든 폭에서 제공한다. */
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-item.ml-watch-only { display: flex; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane :is(.ml-menu-label, .ml-menu-sep).ml-watch-only { display: block; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-item.ml-narrow-only { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-item[data-mp="pip"] { display: flex; }
+.ml-more-pane .ml-menu-label { padding: 6px 9px 3px; font-size: var(--fs-micro); font-weight: 700; color: rgba(255, 255, 255, 0.55); }
+.ml-more-pane .ml-menu-label:first-child { padding-top: 3px; }
+.ml-menu-about { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target:is(.watch-wide *, .ml-body:fullscreen *, :fullscreen) .ml-menu-about {
+  display: grid; gap: 2px; max-width: 280px; padding: 6px 9px 8px; margin-bottom: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: var(--fs-footnote); line-height: 1.4; overflow-wrap: anywhere; color: var(--text-on-media, #fff);
+}
+.ml-menu-key { margin-left: auto; padding-left: 14px; font: inherit; font-size: var(--fs-tiny); font-weight: 600; color: rgba(255, 255, 255, 0.5); white-space: nowrap; }
+.ml-menu-key:empty { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-key.ml-watch-only { display: inline; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-key.ml-watch-only:empty { display: none; }
+.page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane { min-width: min(220px, calc(100% - 16px)); }
+/* 좁은 패인에서만 쓰는 공용 메뉴 항목 */
+@container (max-width: 520px) {
+  .page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-item.ml-narrow-only { display: flex; }
+  .page-multilive.as-watch .ml-pane.ml-single-target .ml-q-badge { display: none; }
+}
+/* 채팅 표시 방식 — 숨김 / 영상 위(예전 시청 화면과 같은 자리·너비) */
+.ml-body.chat-hidden :is(.ml-chat, .chat-splitter, .chat-reopen) { display: none !important; }
+.ml-body.chat-hidden .ml-main { margin-right: 0; }
+.page-multilive.as-watch .ml-body.chat-overlay .ml-chat { right: 16px; top: 74px; bottom: 60px; width: var(--overlay-w, 320px) !important; border-radius: var(--radius-lg); }
+/* 영상+채팅 전체 화면 */
+.ml-body:fullscreen { background: var(--background); padding: 8px; }
+
+/* 채팅 머리줄 — 도구 단추가 많아 "채팅" 제목이 "채.."로 잘리고 상태가 두 줄로 꺾였다. 제목은 그대로 두고 상태 글자만 줄인다. */
+.ml-chat .chat-header strong { flex: none; }
+.ml-chat .chat-header .chat-state { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 도구를 펼치면 멀티라이브 채팅은 단추가 둘 더(채팅 보기·후원 목록) 있어 380px 안팎에서도 제목 줄에 다 들어가지 않았다.
+   펼친 동안에는 제목·상태·접기·후원 단추가 비켜 줄 전체를 도구에 내준다(app.css '머리줄 도구 서랍'). */
+
+/* ── 라이브 단독 보기 — 영상 아래 채널 정보·다시보기·클립·커뮤니티(ml-watch-info.js) ──
+   무대 칸이 세로로 스크롤한다. 영상은 16:9 로 칸 폭을 채우되, 아래 채널 카드 윗부분(84px)이 늘 보이게 높이를 남긴다 —
+   영상 위 휠은 볼륨이라, 채널 줄이 보여야 그 위에서 휠로 아래 탭까지 넘길 수 있다. */
+.page-multilive.as-watch .ml-main { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; container: ml-main / inline-size; }
+.page-multilive.as-watch .ml-main > .ml-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100% - 84px); }
+.ml-watch-info[hidden], .page-multilive:not(.as-watch) .ml-watch-info { display: none; }
+/* 영상+채팅 전체 화면·화면 넓게(T) — 정보 칸은 빼고 영상이 칸을 채운다 */
+.ml-body:fullscreen .ml-main, .page-multilive.as-watch.watch-wide .ml-main { overflow: hidden; }
+.ml-body:fullscreen .ml-main > .ml-stage, .page-multilive.as-watch.watch-wide .ml-main > .ml-stage { flex: 1; aspect-ratio: auto; max-height: none; }
+.ml-body:fullscreen .ml-watch-info, .page-multilive.as-watch.watch-wide .ml-watch-info { display: none; }
+
+/* 정보 칸 디자인 — 채널 색(--tone)이 아바타 뒤에서만 은은히 번지는 차분한 카드(2026-10-28 리디자인).
+   예전 카드는 채널 색이 왼쪽 위에서 카드 절반까지 번져(밝은 테마에선 분홍 띠처럼) 글보다 배경이 먼저 보였고,
+   메타 셋이 모두 회색 알약이라 무엇이 중요한지 구분이 없었다. 지금은
+   - 배경은 거의 단색 + 머리카락 테두리, 채널 색은 아바타 뒤 작은 빛으로만(누구 방송인지 색으로 기억되게).
+   - 이름 줄 → 방송 제목 → 메타 순서로 글 위계를 또렷하게. 메타는 카테고리만 꼬리표, 시청자·경과는 아이콘 붙은 글자(둘 사이를 점으로 나눔).
+   - 단추는 오른쪽 가운데: [채널 홈]은 진한 반전 알약(주 동작), 바깥 열기는 테두리만 있는 동그라미.
+   - 밝은·어두운 테마 모두 토큰(--surface-*, --text-*)만 써서 같은 규칙으로 맞는다. */
+.ml-watch-info { flex: none; padding: 10px 2px var(--sp-xxl); min-width: 0; --mwi-gap: 12px; }
+
+.mwi-hero {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 16px; min-width: 0;
+  padding: 14px 16px 14px 14px; border-radius: var(--radius-lg);
+  background:
+    radial-gradient(220px 150px at 44px 50%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 72%),
+    var(--surface-base);
+  box-shadow: inset 0 0 0 1px var(--border-subtle), 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px -20px rgba(0, 0, 0, .35);
+}
+/* 위 가장자리 빛 — 유리판처럼 윗선만 살짝 밝다(어두운 테마에서 카드가 배경에 묻히지 않게) */
+.mwi-hero::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-primary) 14%, transparent) 30%, transparent 85%);
+}
+.mwi-avatar { position: relative; flex: none; width: 58px; height: 58px; border-radius: 50%; padding: 2.5px; background: var(--border-subtle); }
+.mwi-avatar.live {
+  background: conic-gradient(from 210deg, var(--live), #ff8a4c, #ff3d7f, var(--live));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 12%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--live) 55%, transparent);
+}
+.mwi-avatar > img, .mwi-avatar > span {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+  border: 2.5px solid var(--surface-base); background: var(--surface-overlay); font-weight: 700; font-size: var(--fs-headline);
+}
+.mwi-live-tag {
+  position: absolute; left: 50%; bottom: -5px; translate: -50% 0; padding: 1px 6px; border-radius: var(--radius-pill);
+  /* 흰 글자를 얹으므로 카드 LIVE 배지와 같은 --live-badge(4.5:1 이상) — --live 는 점·링용(다크 3.5:1·라이트 3.9:1, 38차 D06) */
+  background: var(--live-badge); color: #fff; font-size: var(--fs-nano); font-weight: 800; line-height: 14px; letter-spacing: .6px;
+  box-shadow: 0 0 0 2.5px var(--surface-base);
+}
+.mwi-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mwi-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mwi-name h2 { font-size: var(--fs-subhead); font-weight: 800; letter-spacing: -0.4px; line-height: 1.25; min-width: 0; }
+.mwi-name .vbadge.mwi-vb { width: 17px !important; height: 17px !important; margin-left: -2px; vertical-align: 0; }
+.mwi-post-name .vbadge { margin-left: -2px; }
+.ml-addrow-name .vbadge { margin-left: -3px; }
+.mwi-followers { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; font-size: var(--fs-footnote); line-height: 14px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.mwi-followers::before { content: ""; width: 3px; height: 3px; margin-right: 4px; border-radius: 50%; background: currentColor; opacity: .7; }
+.mwi-followers b { color: var(--text-secondary); font-weight: 700; }
+.mwi-title {
+  font-size: var(--fs-body); font-weight: 600; line-height: 1.42; color: var(--text-primary); letter-spacing: -0.15px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+/* 구분점은 항목 왼쪽 바깥(-7.5~-4.5px)에 있다 — 줄이 바뀐 첫 항목의 점은 이 칸 밖이라 잘라 낸다('· 1시간 30분'처럼 점이 줄 앞에 홀로 남았다) */
+.mwi-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 2px; clip-path: inset(-8px -8px -8px -4.25px); }
+/* 메타 — 시청자·경과는 배경 없는 글자. 꼬리표가 아닌 것끼리는 사이에 작은 점 */
+.mwi-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; height: 22px;
+  font-size: var(--fs-footnote); font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* 끝난 방송의 시청자 알약(ml-watch-info.js paintEnded) — 위 display:inline-flex 가 [hidden] 을 이긴다 */
+.mwi-pill[hidden] { display: none; }
+.mwi-pill:not(.mwi-pill-cat) + .mwi-pill::before {
+  content: ""; position: absolute; left: -7.5px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%;
+  background: var(--text-tertiary); opacity: .6;
+}
+/* 카테고리 — 유일한 꼬리표(브랜드 색 옅게) */
+.mwi-pill-cat {
+  padding: 0 9px; border-radius: var(--radius-xs); font-weight: 700; color: var(--primary-text);
+  background: color-mix(in srgb, var(--primary) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.mwi-pill-live { color: var(--live-text); font-weight: 700; } /* 작은 빨강 글자 — 라이트에선 짙은 --live-text(흰 바탕 5.6:1), 점은 --live 그대로 */
+.mwi-pill svg { width: 13px; height: 13px; flex: none; opacity: .75; }
+.mwi-pill-live i { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 22%, transparent); }
+.mwi-actions { flex: none; display: flex; align-items: center; gap: 8px; align-self: center; }
+.mwi-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: var(--radius-ms);
+  font-size: var(--fs-caption); font-weight: 700; color: var(--text-primary); letter-spacing: -0.1px;
+  background: var(--glass-fill); box-shadow: inset 0 0 0 1px var(--glass-edge);
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out),
+    translate var(--dur-3) var(--ease-out), scale .32s var(--ease-spring);
+}
+.mwi-btn:hover { background: var(--glass-fill-hover); }
+.mwi-btn svg { width: 15px; height: 15px; flex: none; }
+/* '채널 홈' — 옆 단추와 같은 보조 면, 호버·초점은 브랜드색. 예전엔 라이브 단독 보기만 이 모양이고 포커스 보기에서는 글자색을 뒤집은
+   흰(라이트는 검정) 단추로 남아 있었다. */
+.mwi-hero .mwi-btn[data-mwi="channel"] { background: var(--surface-elevated); color: var(--text-primary); }
+.mwi-hero .mwi-btn[data-mwi="channel"]:is(:hover, :focus-visible) { background: var(--primary-dim); color: var(--primary-text); }
+.mwi-hero .mwi-btn[data-mwi="channel"]:active { background: var(--glass-fill-press); }
+.mwi-hero .mwi-btn.icon { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-secondary); }
+.mwi-hero .mwi-btn.icon:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.mwi-hero .mwi-btn:hover { translate: 0 -1px; }
+.mwi-btn:active:not(:disabled) { scale: .94; translate: 0 0; transition-duration: var(--dur-1); }
+.mwi-btn.icon { width: 36px; padding: 0; }
+.mwi-btn.ghost { background: transparent; box-shadow: none; color: var(--text-tertiary); width: 30px; height: 30px; }
+.mwi-btn.ghost:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+/* [73차] 아이콘으로 줄이는 건 머리 동작 단추만 — 예전엔 글자만 있는 "다시 시도"까지 36px 로 눌려 읽을 수 없었다 */
+/* 텍스트 버튼만 직접 자식 라벨을 갖는다. :has 안의 일반 span은 채팅 줄을 추가할 때도 WebKit의 재검사 대상이 된다. */
+@container ml-main (max-width: 620px) { .mwi-actions .mwi-btn:not(.icon) > span { display: none; } .mwi-actions .mwi-btn:not(.icon) { width: 36px; padding: 0; } .mwi-followers { display: none; } }
+@container ml-main (max-width: 460px) { .mwi-hero { align-items: flex-start; } .mwi-actions { flex-direction: column; } }
+/* [78차] 라이브 단독 보기 채널 카드 — 채널 홈과 치지직에서 열기 사이에 구독·팔로우(위 막대와 같은 동작, ml-watch-info.js social). 팔로우는 로그인해서 상태를 알 때만
+   보이고, 팔로잉이면 앱 강조색 면과 채운 하트. 구독 아이콘은 구독 색. 좁으면(620px↓) 위 규칙대로 아이콘만, 460px↓ 는 두 칸 격자. */
+.mwi-btn[hidden] { display: none; }
+.mwi-hero .mwi-sub svg { color: var(--subscription); }
+.mwi-hero .mwi-follow .ml-wt-ico { display: inline-grid; place-items: center; font-style: normal; }
+.mwi-hero .mwi-follow.on { color: var(--primary-text); background: var(--primary-dim); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent); }
+.mwi-hero .mwi-follow.on:hover { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+@container ml-main (max-width: 460px) { .mwi-actions:has(.mwi-follow) { display: grid; grid-template-columns: repeat(2, 36px); } }
+
+/* 탭 — 스크롤해도 무대 칸 위에 붙어 있는 유리 막대 + 미끄러지는 알약(motion.js 세그먼트 판) */
+.mwi-tabbar {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 0; margin: var(--sp-lg) -2px var(--mwi-gap); padding: 8px 2px;
+  border-bottom: 1px solid transparent; transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+  /* 라이브 영상과 맞닿아 상시 떠 있는 탭바 — backdrop-filter blur 는 GPU·WindowServer 합성 패스를 상시 유발하므로 불투명 배경을 쓴다. */
+  background: var(--deck, var(--background));
+}
+.mwi-tabbar.stuck { border-bottom-color: var(--border-subtle); box-shadow: 0 8px 18px -14px rgba(0, 0, 0, .5); }
+/* 붙은 막대 왼쪽의 작은 채널 표시 — 카드가 지나간 뒤에만 펼쳐진다 */
+.mwi-mini {
+  display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 0; overflow: hidden; opacity: 0;
+  transition: max-width .3s var(--ease-emph), opacity .2s var(--ease-out), margin .3s var(--ease-emph);
+}
+.mwi-tabbar.stuck .mwi-mini { max-width: 220px; opacity: 1; margin-right: 12px; }
+.mwi-mini > img, .mwi-mini > span { flex: none; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--surface-overlay); font-size: var(--fs-footnote); font-weight: 700; }
+.mwi-mini strong { font-size: var(--fs-caption); font-weight: 700; min-width: 0; }
+.segmented.mwi-tabs { display: flex; width: fit-content; max-width: 100%; height: 38px; padding: 4px; gap: 2px; border-radius: var(--radius-ms); overflow-x: auto; scrollbar-width: none; --glider-r: var(--radius-ms); --glider-bg: var(--surface-popover); }
+.segmented.mwi-tabs::-webkit-scrollbar { display: none; }
+.segmented.mwi-tabs .seg { flex: none; padding: 0 16px; border-radius: var(--radius-ms); font-size: var(--fs-caption); font-weight: 600; gap: 6px; }
+.segmented.mwi-tabs .seg.active { font-weight: 700; }
+.mwi-count { font-size: var(--fs-tiny); font-weight: 700; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.mwi-count:empty { display: none; }
+.seg.active .mwi-count { color: var(--primary-text); }
+
+.mwi-body { min-width: 0; animation: content-in .28s var(--ease-emph) backwards; }
+.mwi-tail { display: flex; justify-content: center; padding: var(--sp-xl) 0 var(--sp-sm); color: var(--text-tertiary); font-size: var(--fs-footnote); font-weight: 600; }
+.mwi-dots { display: inline-flex; gap: 5px; }
+/* [41차 M-04] 점은 실제로 다음 쪽을 부르는 동안(.loading)만 뛴다 — 기다리는 꼬리(화면 밖 600px 앞까지)는 흐린 정지 점 */
+.mwi-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .25; }
+.mwi-tail.loading .mwi-dots i { animation: mwi-dot 1s var(--ease-out) infinite; }
+.mwi-tail.loading .mwi-dots i:nth-child(2) { animation-delay: .15s; }
+.mwi-tail.loading .mwi-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes mwi-dot { 0%, 80%, 100% { opacity: .25; translate: 0 0; } 40% { opacity: 1; translate: 0 -3px; } }
+.mwi-empty { padding: 44px 16px; } /* 모양은 .empty.boxed(+ .error) */
+.mwi-empty .mwi-btn { margin-top: 8px; }
+.mwi-link { color: var(--primary-text); text-decoration: none; overflow-wrap: anywhere; }
+.mwi-link:hover { text-decoration: underline; }
+/* 불러오는 중 뼈대 */
+.mwi-hero.is-skeleton { --tone: var(--text-tertiary); }
+.mwi-avatar.sk { background: none; }
+.mwi-sk-line { display: block; height: 12px; border-radius: var(--radius-xs); }
+.mwi-sk-line.w20 { width: 20%; } .mwi-sk-line.w30 { width: 30%; } .mwi-sk-line.w40 { width: 40%; } .mwi-sk-line.w70 { width: 70%; } .mwi-sk-line.w90 { width: 90%; }
+.mwi-sk-block { display: block; height: 160px; border-radius: var(--radius-ml); margin-top: 4px; }
+.mwi-post.is-skeleton { display: flex; flex-direction: column; gap: 10px; }
+.mwi-post.is-skeleton:hover { translate: none; box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.mwi-post-head .sk.avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+.mwi-post-who .mwi-sk-line + .mwi-sk-line { margin-top: 6px; height: 10px; }
+/* 키보드 초점 — 둥근 단추는 둥근 고리로 */
+:is(.mwi-btn, .mwi-more-text, .segmented.mwi-tabs .seg):focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+.mwi-post-img:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; z-index: 1; }   /* 사진 묶음이 둥글게 잘라(overflow) 바깥 테두리는 하나도 보이지 않았다 */
+
+/* 사진 크게 보기 */
+.mwi-lightbox {
+  position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: 48px 72px;
+  background: rgba(6, 7, 9, .88); /* 흐림 없이 — .86 바탕 뒤로는 흐림이 거의 보이지 않는데 창 전체를 매 프레임 다시 흐렸다(Air 최적화) */
+  animation: mo-fade .18s var(--ease-out) backwards;
+}
+.mwi-lightbox.closing { animation: mo-fade-out .16s var(--ease-out) both; }
+.mwi-lightbox > img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius-md); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); animation: mo-pop .24s var(--ease-emph) backwards; }
+.mwi-lb-btn { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-ms); color: #fff; background: rgba(255, 255, 255, .1); transition: background .16s; }
+.mwi-lb-btn:hover { background: rgba(255, 255, 255, .2); }
+.mwi-lb-btn svg { width: 20px; height: 20px; }
+.mwi-lb-btn.close { top: 16px; right: 16px; }
+/* 세로 가운데는 margin 으로 — 줄이기 모드의 누름 규칙(translate: none)이 지워도 튀지 않는다(감사 0518-css01) */
+.mwi-lb-btn.prev { left: 16px; top: 0; bottom: 0; margin-block: auto; }
+.mwi-lb-btn.next { right: 16px; top: 0; bottom: 0; margin-block: auto; }
+.mwi-lb-count { position: absolute; bottom: 18px; left: 50%; translate: -50% 0; padding: 4px 12px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .12); color: #fff; font-size: var(--fs-footnote); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mwi-body .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.mwi-body .clip-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* 정보 탭 */
+.mwi-card { padding: 16px 18px; border-radius: var(--radius-lg); background: var(--surface-base); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.mwi-card h3 { font-size: var(--fs-caption); font-weight: 700; color: var(--text-tertiary); margin-bottom: 8px; }
+.mwi-desc { color: var(--text-primary); white-space: pre-wrap; line-height: 1.7; user-select: text; overflow-wrap: anywhere; }
+.mwi-desc.empty { color: var(--text-tertiary); }
+.mwi-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.mwi-tags span { padding: 2px 9px; line-height: 20px; border-radius: var(--radius-pill); font-size: var(--fs-footnote); color: var(--text-secondary); background: var(--surface-elevated); border: 1px solid var(--border-subtle); } /* [69차] 채널 정보 태그(.ci-chip)와 같게 */
+
+/* 커뮤니티 */
+/* [56차 C] 단독 보기 탭 스켈레톤은 묶음 하나가 맥박한다 — 조각(커뮤니티·클립 18개, 다시보기 12개)마다 같은 무한 반복이 돌았고 스크롤 밖
+   조각도 그 대상이었다(감사 1529-CSS02). 조각은 정지 면, 동작 줄이기·창 비활성(app-away)에서는 묶음도 멈춘다. */
+.mwi-sk-group .sk { animation: none; }
+.mwi-sk-group { animation: sk-pulse 1.3s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .mwi-sk-group { animation: none !important; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .mwi-sk-group { animation: none !important; }
+}
+:root.app-away .mwi-sk-group { animation: none !important; }
+.mwi-posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--mwi-gap); align-items: start; }
+.mwi-post {
+  padding: 16px; border-radius: var(--radius-lg); background: var(--surface-base); box-shadow: inset 0 0 0 1px var(--border-subtle); min-width: 0;
+  transition: box-shadow var(--dur-2) var(--ease-out), translate var(--dur-3) var(--ease-out);
+}
+.mwi-post:hover { box-shadow: inset 0 0 0 1px var(--border), 0 12px 28px -18px rgba(0, 0, 0, .55); translate: 0 -1px; }
+.mwi-post-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mwi-post-head .mwi-btn.ghost { align-self: flex-start; margin: -4px -6px 0 0; }
+.mwi-post-head .avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; }
+.mwi-post-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mwi-post-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.mwi-post-name strong { font-size: var(--fs-caption); font-weight: 700; min-width: 0; }
+.mwi-post-who time { font-size: var(--fs-footnote); color: var(--text-tertiary); }
+.mwi-post-title {
+  flex: none; padding: 1px 7px; border-radius: var(--radius-pill); font-size: var(--fs-tiny); font-weight: 700;
+  color: var(--title-color, var(--text-secondary)); background: color-mix(in srgb, var(--title-color, var(--text-secondary)) 15%, transparent);
+}
+.mwi-post-text { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; font-size: var(--fs-body); color: var(--text-primary); user-select: text; }
+.mwi-post-text.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.mwi-more-text[hidden] { display: none; }
+.mwi-more-text { margin-top: 4px; font-size: var(--fs-caption); font-weight: 700; color: var(--text-tertiary); }
+.mwi-more-text:hover { color: var(--text-primary); }
+.mwi-post-images { display: grid; gap: 3px; margin-top: 12px; border-radius: var(--radius-ml); overflow: hidden; }
+.mwi-post-images.n2 { grid-template-columns: 1fr 1fr; }
+.mwi-post-images.n3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
+.mwi-post-images.n3 .mwi-post-img:first-child { grid-row: span 2; aspect-ratio: auto; }
+.mwi-post-images.n4 { grid-template-columns: 1fr 1fr; }
+.mwi-post-img { position: relative; display: block; padding: 0; border: 0; background: var(--surface-elevated); cursor: zoom-in; aspect-ratio: 1; overflow: hidden; }
+.mwi-post-images.n1 .mwi-post-img { aspect-ratio: 16 / 10; }
+.mwi-post-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease-out); }
+.mwi-post-img:hover img { scale: 1.04; }
+.mwi-post-img b { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #fff; font-size: var(--fs-headline); font-weight: 800; }
+.mwi-post-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.mwi-react {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: var(--radius-pill);
+  font-size: var(--fs-footnote); font-weight: 700; color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.mwi-react svg { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .mwi-body, .mwi-tail.loading .mwi-dots i, .mwi-lightbox, .mwi-lightbox > img { animation: none; } .mwi-post, .mwi-post-img img, .mwi-mini { transition: none; }
+  /* [41차 M-05] 들림·확대도 끈다 — 전환만 끄면 1px 들림·1.04 확대가 즉시 튀었다 */
+  .mwi-post:hover { translate: none; } .mwi-post-img:hover img { scale: none; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.mwi-body, .mwi-tail.loading .mwi-dots i, .mwi-lightbox, .mwi-lightbox > img) { animation: none; }
+:root[data-motion="reduced"] .mwi-post:hover { translate: none; }
+:root[data-motion="reduced"] .mwi-post-img:hover img { scale: none; }
+}
+/* 단독 보기에서 채팅을 영상 위에 띄우면 영상 안에서만 — 위 74px(채널 줄)·아래 60px(재생 막대)를 비우고, 아래 정보 칸을 덮지 않는다.
+   높이는 multilive.js 가 잰 무대 높이(--ml-stage-h)에서 뺀다. 예전엔 24px 만 빼 top 74px 만큼 무대 밖(재생 막대·정보 칸)으로 50px 넘쳤다. */
+.page-multilive.as-watch .ml-body.chat-overlay .ml-chat { bottom: auto; height: max(160px, calc(var(--ml-stage-h, 100%) - 134px)); }
+/* 멀티라이브 보기(그리드·한 채널 크게)의 영상 위 채팅 밑에 깔린 패인 — 막대 단추·메뉴를 채팅 왼쪽으로 비킨다(multilive.js syncChatOverlap).
+   예전엔 오른쪽 열 패인의 ⚙·⋯·닫기가 채팅(z 6) 밑에 깔려 눌리지 않았다. */
+/* !important — 라이브 화면 통합(#310) 뒤 격자 막대 여백(live-studio.css, 더 센 선택자)이 비킴을 덮어, 격자의 '영상 위 채팅'이
+   오른쪽 패인의 더 보기·닫기·설정·전체 화면을 다시 가렸다. 전체 화면이 된 패인 위에는 채팅이 없어 비키지 않는다. */
+.ml-stage .ml-pane.under-chat:not(:fullscreen) :is(.ml-pane-top, .ml-pane-bar) { padding-right: calc(var(--chat-overlap, 0px) + 8px) !important; }
+.ml-stage .ml-pane.under-chat .ml-pane-menu { right: calc(var(--chat-overlap, 0px) + 8px); }
+.ml-stage .ml-pane.under-chat:fullscreen .ml-pane-menu { right: 8px; }
+
+/* ══ 라이브 머리줄 칩 줄 — 요즘 방식으로 다듬기(2026-11-20) ═══════════════════════════════
+   - 홈·판: 옆의 [라이브|멀티라이브] 전환과 같은 오목한 알약 홈(--seg-track)에, 지금 보는 칩 아래로 떠 있는 판(.ml-chip-glider)이
+     스프링으로 미끄러진다(multilive.js placeChipGlider — 전환 스위치의 .seg-glider 와 같은 색·그림자·곡선).
+   - 칩: 알약 모양. 가리키면 옅은 판이 번지고 아바타가 살짝 커지며(스프링) 또렷해진다. 누르면 .95 로 들어갔다 스프링으로 돌아온다.
+   - 닫기(×): 아바타가 작아지며 사라지는 자리에서 × 가 돌며 커진다(파비콘 → × 모핑). 가리키면 빨간 면.
+   - "+N": 알약. 가리키면 들어 올린 판, 펼치면 브랜드색 고리. 수가 바뀌면 숫자가 튄다(JS).
+   - 칩을 더하거나 닫으면 남은 칩이 새 자리로 미끄러지고 새 칩은 작게 피어난다(JS FLIP).
+   움직이는 것은 transform·scale·rotate·opacity 와 판의 translate·width 뿐이다. 모션 줄이기는 app.css 의 전역 규칙이 전환을 끝 상태로
+   바로 보내고, JS 모션은 motionEnabled() 로 건너뛴다. */
+.ml-watch-picker {
+  --seg-thumb: var(--surface-overlay);
+  position: relative; isolation: isolate; gap: 3px; padding: 2px;
+  border-radius: var(--btn-radius); background: var(--seg-track); border-color: var(--seg-track-edge); box-shadow: var(--seg-track-inset);
+}
+:root[data-theme="light"] .ml-watch-picker { --seg-thumb: var(--surface-popover); }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] .ml-watch-picker { --seg-thumb: var(--surface-popover); } }
+.ml-chips-anim { justify-content: flex-end; }   /* 칩 줄 폭이 움직이는 동안만 칩을 오른쪽에 붙인다(평소 flex-end 면 넘친 칩을 넘겨 볼 수 없다) */
+.ml-chip-glider {
+  /* 칩 줄 오른쪽 끝 기준(multilive.js placeChipGlider — translate 는 음수) */
+  position: absolute; right: 0; top: 2px; bottom: 2px; z-index: -1; width: 0; opacity: 0; pointer-events: none;
+  border-radius: var(--btn-radius); background: var(--seg-thumb); box-shadow: var(--seg-thumb-shadow);
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+/* 판이 놓이면 고른 칩은 제 면을 내려놓는다(판이 그 면이다). 판이 없을 때(첫 그림 전)는 예전처럼 칩이 스스로 떠 있다. */
+.ml-watch-picker.has-glider .ml-watch-chip.active { background: transparent; box-shadow: none; }
+.ml-watch-chip, .ml-watch-chip.active { border-radius: var(--btn-radius); }
+.ml-watch-chip { padding-right: 12px; }
+.ml-watch-chip {
+  transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), scale .34s var(--ease-spring);
+}
+.ml-watch-chip:active { scale: .95; transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-1); }
+.ml-watch-chip:focus-visible { outline-offset: -1px; }
+.ml-watch-chip .ml-watch-av { transition: scale .34s var(--ease-spring); }
+.ml-watch-chip:not(.active):is(:hover, :focus-visible, [aria-describedby]) .ml-watch-av { scale: 1.08; }
+.ml-watch-tab:hover .ml-watch-chip:not(.active), .ml-watch-chip:not(.active)[aria-describedby] { background: var(--hover); }
+/* 닫기(×) — 아바타가 줄며 사라지는 자리에서 × 가 돌며 커진다 */
+.ml-watch-close, .ml-watch-tab.active .ml-watch-close { scale: .5; rotate: -90deg; }
+.ml-watch-close {
+  transition: opacity var(--dur-2) var(--ease-out), scale .34s var(--ease-spring), rotate .34s var(--ease-spring),
+    color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+}
+.ml-watch-tab:is(:hover, :focus-within) .ml-watch-close { scale: 1; rotate: 0deg; }
+.ml-watch-chip :is(img, .ml-watch-dot) { transition: opacity var(--dur-2) var(--ease-out), filter var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), scale .3s var(--ease-spring); }
+.ml-watch-tab:is(:hover, :focus-within) .ml-watch-chip :is(img, .ml-watch-dot) { scale: .5; }
+/* 바탕은 두 테마 모두 짙은 빨강(라이트 --error 값) — 다크 --error(#ff7066)는 흰 × 와 2.71:1 이었다(40차 T-D20). 흰 × 5.7:1. */
+.ml-watch-close:hover { color: var(--on-danger); background: var(--danger-fill); }
+/* 누름 — 가리킴의 scale: 1(.ml-watch-tab:is(:hover, :focus-within) .ml-watch-close, 0,3,0)보다 세게 */
+.ml-watch-tab:is(:hover, :focus-within) .ml-watch-close:active { scale: .88; transition-duration: var(--dur-1); }
+/* "+N" — 알약, 가리키면 들어 올린 판, 펼치면 브랜드색 고리 */
+.ml-watch-more {
+  height: 24px; min-width: 30px; padding: 0 8px; border-radius: var(--btn-radius); background: var(--hover); color: var(--text-secondary);
+  transition: color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), scale .34s var(--ease-spring);
+}
+.ml-watch-more:hover { color: var(--text-primary); background: var(--seg-thumb); box-shadow: var(--seg-thumb-shadow); }
+.ml-watch-more:active { scale: .92; transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-1); }
+.ml-watch-more[aria-expanded="true"] { color: var(--primary-text); background: var(--seg-thumb); box-shadow: var(--seg-thumb-shadow), inset 0 0 0 1.5px var(--primary); }
+.ml-watch-more:focus-visible { outline-offset: -2px; }   /* 칩 줄 내용 높이(24)를 꽉 채워 바깥 링은 overflow 에 잘린다 — 안쪽에 */
+/* 넘침 메뉴 — "+N" 에서 아래로 살짝 커지며 */
+.ml-watch-overflow:not([hidden]) { animation: mo-pop-down var(--dur-2) var(--ease-out) backwards; transform-origin: top center; }
+/* 고른 칩의 아바타 링·상태 점 테두리 — 링 사이 틈은 판 색(예전 고른 칩 면 --surface-base 는 판과 달라 틈이 비쳤다) */
+.ml-watch-picker .ml-watch-chip.active :is(img, .ml-watch-dot), .ml-watch-picker .ml-watch-tab.active .ml-watch-close { box-shadow: 0 0 0 2px var(--seg-thumb), 0 0 0 4px var(--primary); }
+.ml-watch-picker .ml-watch-chip.active .ml-watch-st { box-shadow: 0 0 0 2px var(--seg-thumb); }
+/* 상태 점 테두리 — 칩 줄 바탕(--seg-track)은 반투명이라 한 색 고리로 맞출 수 없다(다크에서 점 둘레에 밝은 회색 고리가 떴다).
+   고리 대신 아바타에서 점 자리(점 + 2px)를 도려낸다. 고른 칩은 불투명한 판(--seg-thumb) 위라 그 색 고리 그대로. */
+.ml-watch-picker .ml-watch-chip:not(.active) .ml-watch-st { box-shadow: none; }
+.ml-watch-picker .ml-watch-tab:is(.st-loading, .st-idle, .st-offline, .st-error) .ml-watch-chip:not(.active) :is(img, .ml-watch-dot) {
+  -webkit-mask-image: radial-gradient(circle at 18px 18px, transparent 6px, #000 6.5px); mask-image: radial-gradient(circle at 18px 18px, transparent 6px, #000 6.5px);
+}
+/* 오버레이 채팅은 접지 않는다(splitter.js) — 접기 단추도 감춘다. 숨기려면 채팅 표시 방식을 '숨김'으로. */
+.ml-body.chat-overlay .chat-collapse { display: none; }
+
+/* 27차 */
+/* 단독 보기 오버레이 채팅도 무대보다 넓어지지 않게 — 좁은 창에서 왼쪽 밖으로 나가 폭 가장자리를 잡을 수 없었다 */
+.page-multilive.as-watch .ml-body.chat-overlay .ml-chat { max-width: calc(100% - 32px); }
+
+/* 29차 */
+/* 패인 ⚙ 화질 '자동' 옆 지금 받는 화질 */
+.ml-level .ml-level-now { margin-left: 6px; font-size: var(--fs-caption); font-weight: 500; opacity: .72; font-variant-numeric: tabular-nums; }
+/* [65차] 고대비 — 패인 ⚙ 메뉴의 스위치(화면 꽉 채우기·화면 도구·이퀄라이저·확대할 때만 선명도)는 홈·손잡이를 바탕색으로만 그려
+   켜짐 여부가 보이지 않았다(✓ 글자도 없다). */
+@media (forced-colors: active) {
+  .ml-switch { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
+  .ml-switch::after { background: CanvasText; top: 1px; left: 1px; }
+  .ml-switch.on { background: Highlight; border-color: Highlight; }
+  .ml-switch.on::after { background: HighlightText; }
+}

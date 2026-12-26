@@ -1,0 +1,11 @@
+# 모든 빌드·검사가 같은 Rust 를 쓴다 — 버전이 다르면 clippy 경고가 갈려 검사·릴리스가 엇갈린다.
+# 이 파일이 기준이다: 검사 Docker 이미지(tools/check-docker/build.sh 가 읽어 넘긴다)·빌드 서버(Install-BuildServer.sh)·
+# Windows 검사 VM(Install-Toolchain.ps1)이 같은 판을 설치한다. 올릴 때는 [workspace.package] rust-version 도 함께.
+# 저장소 폴더에서 처음 cargo 를 부르면 rustup 이 이 판·구성 요소·타깃을 한 번 내려받는다.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+# 배포 설치 파일 세 개(macOS arm64 · Windows x64 · Windows ARM64). 리눅스 검사 컨테이너는 RUSTUP_TOOLCHAIN 으로
+# 판만 따르고 이 목록은 받지 않는다(tools/check-docker/Dockerfile).
+targets = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]

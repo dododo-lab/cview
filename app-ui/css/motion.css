@@ -1,0 +1,1279 @@
+:root {
+  --logo-arc: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23F3F7FA%22%20stroke-width%3D%22108%22%20stroke-linecap%3D%22round%22%20d%3D%22M718%20306%20A291.33%20291.33%200%201%200%20718%20718%22/%3E%3C/svg%3E");
+  --logo-play: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22%2365EDC3%22%20stroke%3D%22%2365EDC3%22%20stroke-width%3D%2235%22%20stroke-linejoin%3D%22round%22%20d%3D%22M478%20380%20L703%20512%20478%20644Z%22/%3E%3C/svg%3E");
+  --logo-muted: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22none%22%20stroke%3D%22%238E8E93%22%20stroke-width%3D%22108%22%20stroke-linecap%3D%22round%22%20d%3D%22M718%20306%20A291.33%20291.33%200%201%200%20718%20718%22/%3E%20%20%3Cpath%20fill%3D%22%238E8E93%22%20stroke%3D%22%238E8E93%22%20stroke-width%3D%2235%22%20stroke-linejoin%3D%22round%22%20d%3D%22M478%20380%20L703%20512%20478%20644Z%22/%3E%3C/svg%3E");
+}
+
+:root[data-theme="light"] {
+  --logo-arc: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23192123%22%20stroke-width%3D%22108%22%20stroke-linecap%3D%22round%22%20d%3D%22M718%20306%20A291.33%20291.33%200%201%200%20718%20718%22/%3E%3C/svg%3E");
+  --logo-play: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22%2300A36B%22%20stroke%3D%22%2300A36B%22%20stroke-width%3D%2235%22%20stroke-linejoin%3D%22round%22%20d%3D%22M478%20380%20L703%20512%20478%20644Z%22/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme:light) {
+:root[data-theme="system"] {
+  --logo-arc: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23192123%22%20stroke-width%3D%22108%22%20stroke-linecap%3D%22round%22%20d%3D%22M718%20306%20A291.33%20291.33%200%201%200%20718%20718%22/%3E%3C/svg%3E");
+  --logo-play: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22%2300A36B%22%20stroke%3D%22%2300A36B%22%20stroke-width%3D%2235%22%20stroke-linejoin%3D%22round%22%20d%3D%22M478%20380%20L703%20512%20478%20644Z%22/%3E%3C/svg%3E");
+}
+}
+/* 늘 검은 영상 위 — 두 테마 모두 밝은 로고(재버퍼 로고는 빠져 있어 라이트 테마에서 어두운 로고가 묻혔다) */
+:is(.player-overlay, .ml-pane-state) .spinner, .spinner:is(.stage-buffer, .ml-buffer) {
+  --logo-arc: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23F3F7FA%22%20stroke-width%3D%22108%22%20stroke-linecap%3D%22round%22%20d%3D%22M718%20306%20A291.33%20291.33%200%201%200%20718%20718%22/%3E%3C/svg%3E");
+  --logo-play: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22140%20140%20744%20744%22%3E%20%20%3Cpath%20fill%3D%22%2365EDC3%22%20stroke%3D%22%2365EDC3%22%20stroke-width%3D%2235%22%20stroke-linejoin%3D%22round%22%20d%3D%22M478%20380%20L703%20512%20478%20644Z%22/%3E%3C/svg%3E");
+}
+
+/* ══ 로고 모션 — 로딩·버퍼링·스플래시·화면 전환 ═══════════════════
+   앱 아이콘(C와 재생 삼각형)을 부분별로 움직인다.
+   성능 규칙(perf/results.md): transform·opacity 만 애니메이션한다(width·box-shadow·filter·배경 위치 X).
+   로더는 보일 때만 존재하므로(숨은 화면은 display:none) 대기 화면에서 상시 도는 애니메이션은 없다.
+   모션 줄이기(시스템 또는 설정 "절약")면 정지한 로고만 보인다. */
+
+/* ── 로고 로더 — 기존 .spinner 자리 전부(메뉴 로딩·패인 로딩·플레이어 연결 중·채팅 목록 등) ── */
+.spinner {
+  --s: 40px;
+  position: relative; flex: none; width: var(--s); height: var(--s); border: 0; border-radius: 0;
+  background: var(--logo-arc) center / contain no-repeat;
+
+}
+.spinner::before { content: ""; position: absolute; inset: 0; background: center / contain no-repeat; }
+.spinner::before { background-image: var(--logo-play); transform-origin: 60% 50%; animation: brand-pulse 1.52s ease-in-out infinite; }
+.spinner[hidden] { display: none; }
+/* [55차 D] 라이브 프리롤(불투명 검정)이 덮은 영상 영역의 로더는 멈춘다 — 광고 뒤에서 무한 반복 둘이 계속 돌았다 */
+:is(.player-stage, .ml-pane):has(> .ad-overlay.in-host.shown) .spinner { animation: none; will-change: auto; }
+:is(.player-stage, .ml-pane):has(> .ad-overlay.in-host.shown) .spinner::before,
+:is(.player-stage, .ml-pane):has(> .ad-overlay.in-host.shown) .spinner::after { animation: none; }
+/* 반복 구간은 재생 삼각형의 transform과 opacity만 바꾼다. */
+@keyframes brand-pulse {
+  0%, 100% { transform: none; opacity: 1; }
+  42% { transform: translateX(-3%) scale(.84); opacity: .65; }
+  68% { transform: translateX(3%) scale(1.04); opacity: 1; }
+}
+.empty > .spinner { --s: 44px; }
+.empty > .spinner + span, .empty > .spinner + .loading-caption { animation: fade-in .3s ease-out backwards; }
+
+/* ── 빈 화면·오류 — 흐린 정지 로고 ── */
+.empty-logo { width: 46px; height: 46px; background: var(--logo-muted) center / contain no-repeat; opacity: .32; margin-bottom: 2px; }
+.empty.error .empty-logo { opacity: .45; }
+
+/* ── 스켈레톤 — 배경 위치 반짝임(매 프레임 다시 그리기) 대신 투명도 맥박 ── */
+.sk, .ip-skeleton span, .ip-skeleton i {
+  background: var(--surface-elevated); background-size: auto;
+  animation: sk-pulse 1.3s ease-in-out infinite alternate;
+}
+@keyframes sk-pulse { from { opacity: 1; } to { opacity: .45; } }
+
+/* ── 버퍼링 — 영상 위 가운데 로고(단독 시청·멀티라이브 패인) ── */
+.stage-buffer, .ml-buffer {
+  position: absolute; left: 50%; top: 50%; z-index: 3; display: none; pointer-events: none;
+  translate: -50% -50%; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .45));
+}
+.stage-buffer { --s: 64px; }
+.ml-buffer { --s: clamp(28px, 12cqw, 56px); }
+.player-stage.buffering:not(.paused) .stage-buffer { display: block; }
+/* (감사 0430-P01) 상태 판(.ml-pane-state)이 보이는 동안은 판의 스피너만 — 로고 로더와 겹치지 않게 */
+.ml-pane.buffering:not(.paused):not(.has-state) .ml-buffer { display: block; }
+.player-overlay .spinner { --s: 64px; }
+.ml-pane-state .spinner { --s: clamp(28px, 12cqw, 56px); }
+
+/* 화면과 목록이 같이 나타날 때 이동이 두 번 겹치지 않게 목록만 살짝 올린다. */
+.page:not([hidden]) { animation: page-in var(--dur-2) var(--ease-out) backwards; }
+.page-body > .grid, .pop-panel > .grid, .pop-clip-body > .grid, .page-body > .channel-list, .page-body > section, .insight-panel .ip-scroll > * { animation: content-in var(--dur-3) var(--ease-out) backwards; }
+@keyframes page-in { from { opacity: .8; } to { opacity: 1; } }
+@keyframes content-in { from { opacity: .7; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 앱 시작을 늦추지 않도록 최소 표시 시간 400ms 안에 그리기를 끝낸다. */
+.splash-mark { width: 108px; height: 108px; color:var(--text-primary); animation:none; background:none; box-shadow:none; }
+.splash-mark .splash-logo { width:100%; height:100%; overflow:visible; }
+.splash-logo .sp-arc, .rv-enter .rv-arc {
+  stroke-dasharray:1400 1500;
+  animation:brand-draw .32s cubic-bezier(.28,.06,.2,1) backwards;
+}
+@keyframes brand-draw {
+  from { stroke-dashoffset:1400; opacity:0; }
+  16% { opacity:1; }
+  to { stroke-dashoffset:0; opacity:1; }
+}
+.splash-logo .sp-play {
+  transform-box:fill-box; transform-origin:center;
+  animation:brand-enter .21s cubic-bezier(.2,.7,.15,1) .13s backwards;
+}
+@keyframes brand-enter {
+  from { transform:translateX(-35%) scale(.55); opacity:0; }
+  72% { transform:translateX(4%) scale(1.04); opacity:1; }
+  to { transform:none; opacity:1; }
+}
+.splash-name { animation:sp-rise .24s var(--ease-out) .11s backwards; }
+/* [56차 D] 진행 막대·문구는 처음부터 읽히게 지연 없이 — 예전엔 .4s 지연 동안 투명해, 빠른 시작(0.4초에 걷힘)에선 나타나는 중에 걷혔다 */
+.splash-bar, .splash-step { animation: sp-rise .3s var(--ease-out) backwards; }
+/* 진행 막대도 width 가 아니라 scaleX */
+.splash-bar span { width: 100% !important; transform: scaleX(var(--p, .08)); transform-origin: left center; transition: transform .35s var(--ease-out); }
+@keyframes sp-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.splash.leaving .splash-mark { transition: transform .25s var(--ease-standard), opacity .22s ease; transform: scale(1.045); opacity:0; }
+@media (prefers-reduced-motion: reduce) {
+  .splash.leaving .splash-mark { transition:none; transform:none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .splash.leaving .splash-mark { transition:none; transform:none; }
+}
+body.app-entering .app { animation: app-in .42s var(--ease-out) backwards; }
+@keyframes app-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+
+/* ── 모션 줄이기 — 정지한 로고·즉시 전환(무한 반복을 0.01ms 로 돌리지 않게 none) ── */
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .spinner::before, .spinner::after, .sk, .ip-skeleton span, .ip-skeleton i,
+  .page:not([hidden]), .viewer:not([hidden]) .viewer-main, .page-body > *, .insight-panel .ip-scroll > *,
+  .splash-logo *, .splash-name, .splash-bar, .splash-step, body.app-entering .app, .lf-skeleton .lf-grid,
+  .nav-item.playing .nav-label::after, .rec-btn.recording .rec-dot, .dl-fill.indeterminate, .ml-addbar-refresh.spinning svg,
+  .player-osd.fade, .update-progress-bar.indeterminate i { animation: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.spinner, .sk, .lf-skeleton .lf-grid, .ip-skeleton span, .ip-skeleton i, .page, .viewer-main, .page-body > *, .insight-panel .ip-scroll > *, .splash-logo *, .splash-name, .splash-bar, .splash-step, .app),
+:root[data-motion="reduced"] .spinner::before, :root[data-motion="reduced"] .spinner::after,
+:root[data-motion="reduced"] .nav-item.playing .nav-label::after,
+:root[data-motion="reduced"] :is(.rec-btn.recording .rec-dot, .dl-fill.indeterminate, .ml-addbar-refresh.spinning svg,
+  .player-osd.fade, .update-progress-bar.indeterminate i, .update-pill) { animation: none !important; }
+}
+/* ── 창이 포커스를 잃으면(motion.js app-away) — 무한 반복 표시를 뺀다 ──
+   도는 애니메이션이 하나라도 보이면 창 서버가 매 프레임 창을 다시 합성한다(크기 무관 — 4×4px 깜박임 하나도 VM 4K 에서
+   WindowServer 코어 약 16%). 다른 앱을 쓰는 동안 멈춘 방송의 버퍼링 로고·다시 잇는 채팅 로더·녹화 점이 계속 돌았다.
+   멈춤(paused)은 합성이 남아 none. 모양은 모션 줄이기와 같은 정지 상태, 창으로 돌아오면 다시 돈다. */
+:root.app-away :is(.spinner, .sk, .lf-skeleton .lf-grid, .ip-skeleton span, .ip-skeleton i, .rec-btn.recording .rec-dot, .dl-fill.indeterminate,
+  .ml-addbar-refresh.spinning svg, .update-progress-bar.indeterminate i, .mwi-dots i,
+  .rv-logo :is(.rv-arc, .rv-play)),
+:root.app-away .spinner::before, :root.app-away .spinner::after, :root.app-away .preview-loading::after { animation: none !important; }
+/* 돌지 않는 로고는 합성 층을 따로 둘 까닭이 없다 — will-change: transform 이 남아 멈춘 로고도 층 하나(영상 위 버퍼링 로고·패인마다)를 계속 잡았다.
+   창을 떠난 동안·모션 줄이기(시스템·앱 설정) 모두. */
+:root.app-away .spinner, :root[data-motion="reduced"] .spinner { will-change: auto; }
+@media (prefers-reduced-motion: reduce) { .spinner { will-change: auto; } }
+/* 흐르지 않는 불확정 막대는 '30% 받음'으로 읽힌다 — 모션 줄이기처럼 가득 찬 옅은 막대로 */
+:root.app-away :is(.dl-fill.indeterminate, .update-progress-bar.indeterminate i) { width: 100%; opacity: 0.5; }
+/* [56차 1418-CSS04] 6단계 후원 장식(배경 위치를 매 프레임 다시 칠하는 무지개·반짝임)도 — 창을 떠나면 멈춘 그라데이션으로. 취소(animationcancel)가
+   채팅 줄은 mo-holo-done(chat-follow.js 테두리 기준), 영상 위 카드는 fx-done(donations.js 반짝임 기준)을 달아 돌아와도 처음부터 다시 돌지 않는다. */
+:root.app-away .chat-line.ev-lv-6 .ev-card::after, :root.app-away .chat-line.ev-lv-6 .ev-value,
+:root.app-away .stream-alert.ev-lv-6::after, :root.app-away .stream-alert.ev-lv-6::before,
+:root.app-away .stream-alert.ev-lv-6 :is(.stream-alert-icon, .stream-alert-title b) { animation: none; }
+/* OSD — 사라지는 애니메이션이 시간 0 이 되면 나타나자마자 투명해져 아예 안 보였다. 줄이면 그대로 보였다가 JS 타이머(1.3초)가 숨긴다. */
+
+/* ── 직접 새로고침(refresh-veil.js) — 시작 로딩 화면의 로고가 가운데 뜨고, 본문은 흐리고 약간 어둡게 ── */
+:root { --refresh-dim: .84; }
+:root[data-theme="light"] { --refresh-dim: .95; }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] { --refresh-dim: .95; } }
+.page-body { transition: filter .22s var(--ease-out); }
+/* 머리줄은 그대로 — 흐린 본문은 누르거나 고를 수 없게 */
+.page-body.is-refreshing { filter: blur(6px) brightness(var(--refresh-dim)); pointer-events: none; user-select: none; will-change: filter; }
+/* 걷히며 흐림이 풀리는 220ms 도 층을 유지한다(refresh-veil.js rv-unblur) — 예전엔 is-refreshing 과 함께 will-change 가 떨어져, 막 바뀐
+   새 본문 전체를 승격 없이 프레임마다 흐림 필터로 다시 칠했다(42차 N-11, 41차 M-31 재검토). */
+.page-body.rv-unblur { will-change: filter; }
+.refresh-veil { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; }
+.refresh-veil[hidden] { display: none; }
+.content.with-insights > .refresh-veil { right: var(--insight-w); }
+.rv-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 26px 16px; border-radius: var(--radius-xl);
+  background: var(--surface-popover); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg); }
+/* [56차 D] 등장은 새로 띄울 때만(refresh-veil.js rv-enter) — 이미 보인 카드에 모션 줄이기를 풀어도 다시 나타나지 않게 */
+.refresh-veil.rv-enter .rv-card { animation: rv-in .32s var(--ease-bounce) backwards; }
+.refresh-veil.leaving .rv-card { transition: opacity .2s ease, scale .2s var(--ease-standard); opacity: 0; scale: .94; }
+/* [55차 D] 걷히는 동안 로고 반복 넷은 멈춘다 — 투명해지는 카드 속에서 숨김 타이머까지 계속 돌았다 */
+.refresh-veil.leaving .rv-logo * { animation-play-state: paused; }
+.rv-logo { width:56px; height:56px; color:var(--text-primary); overflow:visible; }
+.rv-logo .rv-play { transform-box:view-box; transform-origin:60% 50%; animation:brand-pulse 1.52s ease-in-out infinite; }
+.rv-label { font-size: var(--fs-footnote); font-weight: 600; color: var(--text-secondary); }
+@keyframes rv-in { from { opacity: 0; scale: .9; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .rv-card, .rv-logo * { animation: none !important; }
+  .page-body, .refresh-veil.leaving .rv-card { transition: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.rv-card, .rv-logo *) { animation: none !important; }
+:root[data-motion="reduced"] :is(.page-body, .refresh-veil.leaving .rv-card) { transition: none !important; }
+}
+
+/* 카드 스켈레톤 위 작은 로더 줄 */
+.loading-row { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--sp-md); color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.loading-row .spinner { --s: 26px; }
+.loading-caption { font-size: var(--fs-footnote); }
+
+/* ══ 모션·상호작용 다듬기 (2026-10-23) ═══════════════════════════════
+   - 시간·곡선은 토큰으로만 쓴다. 들어올 때는 감속(out), 튀는 곳만 살짝 스프링, 나갈 때는 짧게.
+   - 위치를 transform 으로 잡는 요소가 많아(툴팁·점프 버튼·OSD 등) 키프레임은 개별 속성(translate·scale)만 움직인다
+     — transform 과 합쳐져 위치를 덮어쓰지 않는다.
+   - 성능 규칙 그대로: opacity·translate·scale 만. 채팅 줄처럼 초당 수십 개 생기는 것에는 걸지 않는다.
+   - 절약(data-motion=reduced)·시스템 모션 줄이기는 app.css 의 전역 규칙이 시간을 0 으로 만든다(끝 상태로 바로). */
+:root {
+  --dur-1: .12s;   /* 누름·작은 색 변화 */
+  --dur-2: .14s;   /* 호버·메뉴 */
+  --dur-3: .26s;   /* 시트·패널 */
+  --dur-4: .4s;    /* 큰 등장 */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --ease-emph: cubic-bezier(.2, 0, 0, 1);
+  /* 1.0 화면 구조 개편 — 여러 번 리터럴로 쓰던 곡선을 이름으로(값 그대로). --ease-out 은 메뉴 막대 문서도 읽는 app.css 에 있다.
+     이 파일의 토큰(--dur-*·--ease-in-out·-in·-spring·-emph·아래)은 메뉴 막대(menubar.html, motion.css 를 읽지 않는다)에는 없다 —
+     그 문서에서 이 토큰을 쓰는 전환은 시간이 0 이 된다(예전부터 그렇다. 옮기면 메뉴 막대에 없던 움직임이 생겨 그대로 둔다). */
+  --ease-standard: cubic-bezier(.4, 0, .2, 1);  /* 떠나는 모습·작아지기(시작 화면·새로고침 덮개·로고 반짝임) */
+  --ease-breathe: cubic-bezier(.45, 0, .55, 1); /* 로고 숨쉬기·고동(무한 왕복) */
+  --ease-pop: cubic-bezier(.34, 1.7, .64, 1);   /* 시작 로고의 재생 삼각형·빨간 점 튀어나오기 */
+  --ease-bounce: cubic-bezier(.34, 1.56, .64, 1); /* 시작 로고 말풍선·새로고침 카드 등장 */
+  --ease-ping: cubic-bezier(.2, .7, .3, 1);     /* 빨간 점 물결 */
+  --ease-sheen: cubic-bezier(.45, 0, .2, 1);    /* 로고 반짝임 지나가기 */
+}
+
+/* ── 공통 키프레임 ── */
+@keyframes mo-pop-down { from { opacity: 0; translate: 0 -4px; scale: .97; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes mo-pop-up { from { opacity: 0; translate: 0 4px; scale: .97; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes mo-pop { from { opacity: 0; scale: .94; } to { opacity: 1; scale: 1; } }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mo-fade-out { to { opacity: 0; } }
+@keyframes mo-rise { from { opacity: 0; translate: 0 10px; scale: .98; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes mo-sink { to { opacity: 0; translate: 0 6px; scale: .985; } }
+@keyframes mo-slide-left { from { opacity: 0; translate: 16px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes mo-grow-y { from { scale: 1 0; opacity: 0; } to { scale: 1 1; opacity: 1; } }
+
+/* ── 누름 피드백 — 눌린 동안 살짝 들어간다(손을 떼면 스프링으로 돌아온다) ── */
+:is(.icon-btn, .seg, .chip, .ml-tb-icon, .chat-hbtn, .link-btn, .toast-action, .live-chip, .quality-btn, .ml-pane-btn, .ml-pane-close,
+    .back-btn, .chat-jump, .chat-reopen, .ip-reopen, .account-action, .sidebar-toggle, .emoji-cell, .emoji-tab, .rail-item, .category-pin) {
+  transition-property: background, color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), .32s;
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring);
+}
+:is(.icon-btn, .seg, .chip, .ml-tb-icon, .chat-hbtn, .toast-action, .live-chip, .quality-btn, .ml-pane-btn, .ml-pane-close,
+    .back-btn, .chat-jump, .chat-reopen, .account-action, .sidebar-toggle, .emoji-cell, .emoji-tab, .category-pin):active:not(:disabled) {
+  scale: .93; transition-duration: var(--dur-1);
+}
+.link-btn:active:not(:disabled) { scale: .97; transition-duration: var(--dur-1); }
+/* 넓은 줄·카드는 덜 들어가게 */
+:is(.nav-item, .side-live, .recent-item, .lf-open, .lf-more, .ml-addrow, .ml-addrow-open, .palette-item, .ctx-item, .quality-item, .ml-menu-item,
+    .design-item, .dense-row, .channel-row, .bookmark-row, .side-widget, .ml-focus-add, .ac-item, .tray-item, .studio-pick) {
+  transition-property: background, color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), .3s;
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring);
+}
+:is(.nav-item, .side-live, .recent-item, .lf-open, .lf-more, .ml-addrow-open, .palette-item, .quality-item, .ml-menu-item, .design-item,
+    .dense-row, .channel-row, .side-widget, .ac-item, .studio-pick):active:not(:disabled) { scale: .985; transition-duration: var(--dur-1); }
+/* [55차 D] 채팅 메뉴 줄의 초점 고리(안쪽 box-shadow)는 바로 옮긴다 — 앞 줄 고리가 180ms 남았다. 4번째 자리는 시간 목록과 맞춘 자리채움 */
+.ctx-item { transition-property: background, color, border-color, outline-color, opacity, scale; }
+/* .btn 전환은 아래 "버튼 모션"이 맡는다. 채널 추가(.ch-add)는 글로우·누름을 끝의 "채널 추가 단추" 규칙이 따로 정한다
+   — :where() 로 빼서 다른 .btn 의 우선순위는 그대로다.
+   .btn 은 이 transform 하나로만 들어간다 — "버튼 모션"의 기본 scale(.95)과 넓은 단추·재시도 단추의 scale 은 .btn 을 뺀다
+   (예전엔 둘이 함께 걸려 .965 × .95 = .917 로 두 번 줄었다). app.css .btn:active 의 scale(.98)은 같은 transform 이라 이 줄이 덮는다. */
+.btn:active:not(:disabled):where(:not(.ch-add)) { transform: scale(.965); transition-duration: var(--dur-1); }
+.btn.primary:hover:not(:disabled):where(:not(.ch-add)) { box-shadow: 0 8px 22px var(--primary-glow); }
+.btn.primary:active:not(:disabled):where(:not(.ch-add)) { box-shadow: 0 3px 10px var(--primary-glow); filter: brightness(.97); }
+
+/* ── 카드 — 올라오는 속도는 감속, 그림자는 같이 번진다 ── */
+.card { transition: transform var(--dur-3) var(--ease-out); }
+.card:active { transform: translateY(-1px) scale(.99); transition-duration: var(--dur-1); }
+/* 검색 채널 행도 .card 다 — 행은 배경만 바뀌고 떠오르거나 눌리지 않는다(예전엔 2px 가 툭 튀고 누름이 겹쳤다, 감사 0911-css02) */
+.channel-row.card:hover, .channel-row.card:active { transform: none; }
+.thumb { transition: box-shadow var(--dur-3) var(--ease-out); }
+.thumb img { transition: transform .5s var(--ease-out), opacity .3s ease; }
+.card:hover .thumb img { transform: scale(1.04); }
+.category-card { transition: transform var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.category-item:hover > .category-card { border-color: var(--border); }
+.category-art img { transition: transform .5s var(--ease-out); }
+.category-item:hover > .category-card .category-art img { transform: scale(1.04); }
+.category-card:active { transform: translateY(-1px) scale(.99); transition-duration: var(--dur-1); }
+/* [69차] 북마크 줄은 줄 자체를 누르는 곳이 없다(안쪽 단추만) — 떠오르기·눌림을 빼 누를 수 있는 것처럼 보이지 않게 */
+.recent-item:hover, .channel-row:hover { translate: 0 -1px; }
+.recent-item, .channel-row, .bookmark-row { transition-property: background, color, border-color, box-shadow, scale, translate; transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), .3s, var(--dur-3); }
+.bookmark-row { transition-timing-function: var(--ease-out); }
+.rail-item { transition: transform .3s var(--ease-spring), scale .32s var(--ease-spring); } /* [55차 D] 누름 scale 도 — 단축 선언이 transform 하나로 덮어 누름·복귀가 순간이었다 */
+
+/* ── 썸네일 — 받아지면 부드럽게(motion.js 가 data-loaded 속성을 단다. 캐시에 있던 것은 그리기 전에, 실패해도 단다).
+   아바타는 목록이 자주 다시 그려져(사이드바·채팅) 깜박일 수 있어 걸지 않는다. ── */
+:is(.thumb, .rank-thumb, .hero-media, .lf-media, .ml-addrow-thumb, .bookmark-thumb, .category-art, .ml-pick-thumb) img:is(:not([data-loaded]), [data-broken]) { opacity: 0; }
+:is(.rank-thumb, .bookmark-thumb, .ml-pick-thumb) img { transition: opacity .3s ease; }
+.category-art img { transition: transform .5s var(--ease-out), opacity .3s ease; }
+/* 홈의 큰 그림(뜨는 방송 큰 카드·팔로잉 무대)은 투명도를 따로 흐리지 않는다 — 큰 그림의 페이드가 화면을 0.3~0.6초 멈췄다(WebKit, 86차). */
+.hero-media img { transition: transform 6s ease; }
+
+/* ── 사이드바 ── */
+.nav-item.active::before { animation: mo-grow-y .32s var(--ease-spring) backwards; transform-origin: center; }
+.nav-item .nav-icon { transition: color var(--dur-2) var(--ease-out), scale .3s var(--ease-spring); }
+.nav-item:hover .nav-icon { scale: 1.06; }
+.side-tip:not([hidden]) { animation: mo-fade var(--dur-1) var(--ease-out) backwards; }
+/* 사이드바 너비 전환은 app.css(.sidebar 의 --sb-dur·--sb-ease)가 안쪽 위치 전환과 함께 맡는다 */
+
+/* ── 세그먼트·칩·토글 ── */
+.segmented:not(.has-glider) .seg.active { animation: mo-pop .22s var(--ease-out) backwards; } /* 판이 붙으면(아래) 판이 움직인다 */
+.chip.active { transition-duration: var(--dur-2); }
+.toggle span { transition: background var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out); }
+/* 누르면 손잡이가 18→22px 로 늘어난다 — 예전엔 width 를 전환해 프레임마다 배치했다. 같은 모양을 왼쪽 끝 기준 scale 로(합성 단계, 42차 C-0100-05).
+   위치는 translate 속성 — transform 에 두면 scale 이 이동까지 늘렸다. 둥근 끝(50%)은 22×18 타원과 같은 모양이 된다. */
+.toggle span::after { transform-origin: left center; transition: translate .32s var(--ease-spring), scale var(--dur-2) var(--ease-out); }
+.toggle:active:where(:has(> input:enabled)) span::after { scale: 1.2222 1; } /* [55차 D] 비활성 스위치는 눌린 척하지 않는다 */
+.toggle input:checked + span::after { translate: 16px 0; }
+.toggle:active:where(:has(> input:enabled)) input:checked + span::after { translate: 12px 0; }
+/* 모션 줄이기 — 누름 크기·위치 변화도 없앤다(시간 0 이면 4px 이 뚝 바뀌었다) */
+@media (prefers-reduced-motion: reduce) {
+  .toggle:active span::after { scale: none; }
+  .toggle:active input:checked + span::after { translate: 16px 0; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .toggle:active span::after { scale: none; }
+:root[data-motion="reduced"] .toggle:active input:checked + span::after { translate: 16px 0; }
+}
+
+/* ── 입력 — 초점 링이 번지듯 ── */
+:where(input, textarea, select, .search-field, .ml-addbar-search) { transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out); }
+::selection { background: color-mix(in srgb, var(--primary) 32%, transparent); }
+
+/* ── 떠 있는 메뉴·팝오버 — 붙은 쪽에서 살짝 커지며 ── */
+:is(.ml-more-menu, .notify-pop, .design-menu, .chat-tray, .dp-panel):not([hidden]) { animation: mo-pop-down var(--dur-2) var(--ease-out) backwards; transform-origin: top right; }
+.account-pop[data-side="top"] { transform-origin: var(--tail) 100%; }
+.account-pop[data-side="right"] { transform-origin: 0 var(--tail); }
+/* [56차 D] 등장은 처음 연 쪽(data-enter)으로만 — 열린 채 쪽이 바뀌어도 효과가 바뀌어 다시 돌지 않게(sidebar.js) */
+.account-pop[data-enter="top"] { animation: mo-pop-up var(--dur-2) var(--ease-out) backwards; }
+.account-pop[data-enter="right"] { animation: mo-pop var(--dur-2) var(--ease-out) backwards; }
+.ctx-menu { animation: mo-pop-down var(--dur-2) var(--ease-out) backwards; transform-origin: top left; }
+.user-pop[data-side="bottom"] { animation: mo-pop-down var(--dur-2) var(--ease-out) backwards; transform-origin: var(--tail) 0; }
+.user-pop[data-side="top"] { animation: mo-pop-up var(--dur-2) var(--ease-out) backwards; transform-origin: var(--tail) 100%; }
+/* 한 번 떠오른 뒤에는 위·아래가 바뀌어도(채팅이 흘러 자리를 옮김) 다시 튀지 않게 */
+.user-pop.settled { animation: none; }
+.chat-solo:not([hidden]) { animation: mo-pop-down var(--dur-3) var(--ease-out) backwards; transform-origin: top center; }
+:is(.quality-menu, .emoji-picker, .chat-autocomplete):not([hidden]) { animation: mo-pop-up var(--dur-2) var(--ease-out) backwards; transform-origin: bottom center; }
+.quality-menu:not([hidden]) { transform-origin: bottom right; }
+.ml-pane-menu:not([hidden]) { animation: mo-pop var(--dur-2) var(--ease-out) backwards; transform-origin: top right; }
+.ml-gear-menu:not([hidden]) { transform-origin: bottom right; }
+.player-panel:not([hidden]) { animation: mo-pop-up var(--dur-3) var(--ease-emph) backwards; transform-origin: bottom right; }
+/* 닫힐 때 — dom.js hideWithExit 가 겉모습만 복제해 둔다: 붙은 쪽으로 살짝 줄며 흐려진다(들어올 때보다 짧게).
+   복제 안의 들어오는 애니메이션은 끄고, 그사이 원본을 다시 열면 복제는 감춘다. */
+.exit-ghost { pointer-events: none !important; }
+.exit-ghost, .exit-ghost *, .exit-ghost::before, .exit-ghost::after, .exit-ghost *::before, .exit-ghost *::after { animation: none !important; }
+.exit-ghost.exit-ghost { animation: mo-menu-out var(--dur-1) var(--ease-in) both !important; }
+.palette-scrim.exit-ghost { animation-name: mo-fade-out !important; animation-duration: var(--dur-2) !important; }
+.palette-scrim.exit-ghost > .palette { animation: mo-menu-out var(--dur-2) var(--ease-in) both !important; }
+:not([hidden]) + .exit-ghost { display: none !important; }
+@keyframes mo-menu-out { to { opacity: 0; scale: .97; } }
+/* 메뉴 항목 — 체크·활성 표시가 톡 */
+.quality-item.active::after { animation: mo-pop .28s var(--ease-spring) backwards; }
+
+/* ── 시트·팔레트 — 뒤가 흐려지며 카드가 떠오른다. 닫을 때는 dom.js dismiss() 가 leaving 을 단다 ── */
+.sheet-scrim { animation: mo-fade var(--dur-3) var(--ease-out) backwards; }
+.sheet-scrim > .sheet, .sheet-scrim > form.sheet { animation: mo-rise .32s var(--ease-emph) backwards; }
+.sheet-scrim.leaving { animation: mo-fade-out var(--dur-2) var(--ease-in) both; pointer-events: none; }
+.sheet-scrim.leaving > .sheet { animation: mo-sink var(--dur-2) var(--ease-in) both; }
+/* 환영 안내는 단계마다 카드를 다시 그린다 — 첫 등장 뒤에는 떠오르기를 되풀이하지 않는다(onboarding.js). */
+.welcome-scrim.stepped:not(.leaving) > .sheet { animation: none; }
+/* [56차 D] 이용 고지에서 이어 받은 배경막은 다시 나타나지 않는다(onboarding.js handoff) — 카드만 떠오른다 */
+.welcome-scrim.handoff:not(.leaving) { animation: none; }
+.palette-scrim:not([hidden]) { animation: mo-fade var(--dur-2) var(--ease-out) backwards; }
+.palette-scrim:not([hidden]) > .palette { animation: mo-pop-down .24s var(--ease-emph) backwards; transform-origin: top center; }
+.palette-item { transition: background var(--dur-1) var(--ease-out), scale .3s var(--ease-spring); } /* [55차 D] 누름 scale 도 — 빠져 즉시 줄었다 */
+
+/* ── 토스트 — 아래에서 스프링으로 ── */
+.toast-stack .toast { animation: mo-toast-in .38s var(--ease-spring) backwards; }
+.toast-stack .toast.leaving { animation: mo-toast-out var(--dur-2) var(--ease-in) both; }
+@keyframes mo-toast-in { from { opacity: 0; translate: 0 14px; scale: .96; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes mo-toast-out { to { opacity: 0; translate: 0 6px; scale: .98; } }
+
+/* ── 채팅 — 사람이 보는 것(이벤트 카드·멘션·고정·점프)만 움직인다 ── */
+.chat-line.ev .ev-card { animation: mo-pop-up .3s var(--ease-out) backwards; transform-origin: left center; }
+/* [채팅 고도화] 말풍선 줄 등장 — 한산한 채팅의 새 줄과 (붐벼도) 내가 보낸 줄만 살짝 떠오른다(chat-flow.js enterMotion 이 .enter 를 단다).
+   transform·opacity 만 바꿔 줄 자리(레이아웃)는 처음부터 제자리다 — 바닥 맞추기·스크롤 계산은 그대로. 끝나면 mo-in-done 이 붙어
+   목록이 다시 보여도(display:none → 보임) 다시 돌지 않는다. 모션 줄이기는 app.css 전역 규칙이 시간을 0 으로 만들고 JS 도 달지 않는다. */
+.chat-line.msg.enter:not(.mo-in-done) { animation: ch-rise .28s var(--ease-emph) backwards; }
+.chat-line.msg.own.enter:not(.mo-in-done) { animation-name: ch-rise-own; }
+/* 크기(scale)는 바꾸지 않는다 — 등장 중에 잰 줄 높이·폭이 달라지면(getBoundingClientRect) 자리 계산·검사가 흔들린다. 옮기기·투명도만. */
+@keyframes ch-rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ch-rise-own { from { opacity: 0; translate: 6px 12px; } 60% { opacity: 1; } to { opacity: 1; translate: 0 0; } }
+.chat-line.mention, .chat-line.notice-line { animation: mo-fade .3s ease backwards; }
+/* 한 번 나타난 줄은 목록을 다시 보여도(display:none → 보임) 다시 튀어나오지 않는다(chat-follow.js markLineAnimationDone). */
+.chat-line.mo-in-done:is(.mention, .notice-line):not(.dp-flash), .chat-line.mo-in-done .ev-card { animation: none; }
+/* [55차 D] 고정 띠(.chat-pin)는 뺀다 — 바로 누를 수 있는 본문·해제 단추가 투명한 동안에도 눌렸다 */
+.chat-notice:not([hidden]), .chat-input-banner:not([hidden]) { animation: mo-pop-down var(--dur-3) var(--ease-out) backwards; transform-origin: top center; }
+.chat-jump:not([hidden]) { animation: mo-pop-up .3s var(--ease-spring) backwards; }   /* both 면 끝난 뒤에도 scale: 1 을 붙들어 누름(.93)이 안 보였다 */
+.chat-reopen:not([hidden]), .ip-reopen:not([hidden]) { animation: mo-fade var(--dur-3) var(--ease-out) backwards; }
+.mention-count:not([hidden]) { animation: mo-pop .3s var(--ease-spring) backwards; }
+/* '새 메시지' 호버(예전 밝기 필터 + 0 6px 18px 브랜드색 글로우)는 아래 "primary 단추 — 빛을 받는 키" */
+.chat-reopen:hover { background: var(--surface-popover); border-color: var(--border); }
+.toast-action:hover { background: color-mix(in srgb, var(--primary) 26%, transparent); }
+.ac-item:hover:not(.active) { background: var(--hover); }
+.chat-state { transition: color var(--dur-3) var(--ease-out); }
+
+/* ── 패널·오버레이 ── */
+.insight-panel:not([hidden]) { animation: mo-slide-left var(--dur-3) var(--ease-emph) backwards; }
+.player-overlay:not([hidden]) { animation: mo-fade var(--dur-3) var(--ease-out) backwards; }
+.offline-banner:not([hidden]) { animation: mo-pop-down var(--dur-3) var(--ease-out) backwards; }
+.player-osd:not([hidden]):not(.fade) { animation: mo-pop .22s var(--ease-spring) backwards; }
+
+/* ── 멀티라이브 ── */
+/* 패인 나타남·사라짐·자리 이동은 ml-motion.js(FLIP, transform·opacity 만)가 맡는다. */
+.ml-chat { transition: box-shadow var(--dur-3) var(--ease-out); }
+.ml-pane { transition: box-shadow var(--dur-3) var(--ease-out); }
+.ml-empty { animation: mo-rise var(--dur-4) var(--ease-emph) backwards; }
+.ml-addrow-act { transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), scale .3s var(--ease-spring); }
+.ml-addrow-act:hover:not(:disabled):not(:active) { scale: 1.08; }   /* 누르면 호버 크기를 놓고 기본 누름(.95)으로 — 예전엔 1.08 에 머물렀다 */
+
+/* ── 풍부(rich) — 카드 격자가 앞에서부터 차례로(처음 12장만, 나머지는 같이) ──
+   같이 떠오르는 것은 48장까지(첫 화면을 채우는 만큼) — 예전엔 격자 자식 전체라 카테고리 방송 300개면 화면 밖 289장이 한꺼번에
+   합성 애니메이션을 돌았다(38차 D07). 12장으로 자르면 13번째부터가 앞 장보다 먼저 보여 넓은 창에서 아랫줄이 먼저 떴다. */
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(-n+48), :root[data-motion="rich"] .category-grid > :nth-child(-n+48) > .category-card > .category-art { animation: mo-rise .36s var(--ease-emph) backwards; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(2), :root[data-motion="rich"] .category-grid > :nth-child(2) > .category-card > .category-art { animation-delay: 30ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(3), :root[data-motion="rich"] .category-grid > :nth-child(3) > .category-card > .category-art { animation-delay: 60ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(4), :root[data-motion="rich"] .category-grid > :nth-child(4) > .category-card > .category-art { animation-delay: 90ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(5), :root[data-motion="rich"] .category-grid > :nth-child(5) > .category-card > .category-art { animation-delay: 120ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(6), :root[data-motion="rich"] .category-grid > :nth-child(6) > .category-card > .category-art { animation-delay: 150ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(7), :root[data-motion="rich"] .category-grid > :nth-child(7) > .category-card > .category-art { animation-delay: 170ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(8), :root[data-motion="rich"] .category-grid > :nth-child(8) > .category-card > .category-art { animation-delay: 190ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(9), :root[data-motion="rich"] .category-grid > :nth-child(9) > .category-card > .category-art { animation-delay: 210ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(10), :root[data-motion="rich"] .category-grid > :nth-child(10) > .category-card > .category-art { animation-delay: 225ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(11), :root[data-motion="rich"] .category-grid > :nth-child(11) > .category-card > .category-art { animation-delay: 240ms; }
+:root[data-motion="rich"] :is(.grid, .shelf) > :nth-child(n+12), :root[data-motion="rich"] .category-grid > :nth-child(n+12) > .category-card > .category-art { animation-delay: 250ms; }
+}
+
+/* ── 모션 줄이기 — 위에서 더한 누름 크기·호버 이동도 없앤다(전역 규칙은 시간만 0 으로 만든다) ── */
+@media (prefers-reduced-motion: reduce) {
+  :active:not(:disabled), .recent-item:hover, .channel-row:hover, .bookmark-row:hover, .nav-item:hover .nav-icon, .ml-addrow-act:hover { scale: none !important; translate: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(:active, .recent-item:hover, .channel-row:hover, .bookmark-row:hover, .nav-item:hover .nav-icon, .ml-addrow-act:hover) { scale: none !important; translate: none !important; }
+}
+
+/* ── 썸네일 호버 — 아래쪽이 살짝 어두워지며 재생 표시(배지 글자가 더 잘 읽힌다) ── */
+.card .thumb::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, .28) 0 22px, transparent 23px), linear-gradient(transparent 45%, rgba(0, 0, 0, .38));
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+.card .thumb::before {
+  content: ""; position: absolute; left: 50%; top: 50%; z-index: 1; width: 18px; height: 18px; pointer-events: none;
+  translate: -40% -50%; scale: .7; opacity: 0;
+  /* [53차] 삼각형은 테두리로 — clip-path 는 카드마다 잘라 그리기 레이어(ClipPathPaintScope)를 만들어, 안 보일 때(투명도 0)도
+     목록 레이어를 다시 그릴 때마다 카드 수만큼 잘라 그렸다(v0.3.27 화면 프로세스 표본). */
+  width: 0; height: 0; border-style: solid; border-width: 9px 0 9px 18px; border-color: transparent transparent transparent #fff;
+  transition: opacity var(--dur-3) var(--ease-out), scale .34s var(--ease-spring);
+}
+.card:hover .thumb::after, .card:focus-visible .thumb::after { opacity: 1; }
+.card:hover .thumb::before, .card:focus-visible .thumb::before { opacity: .95; scale: 1; }
+.thumb > :is(.badge-live, .badge-viewers, .badge-uptime, .badge-adult, .badge-duration, .badge-new, .card-ml-add, .progress-bar) { z-index: 2; }
+
+/* ── 스크롤 — 머리줄은 내용이 밑으로 지나갈 때만 선·그림자가 생긴다(스크롤 연동을 아는 엔진에서만) ── */
+::-webkit-scrollbar-thumb:hover { background-color: var(--surface-overlay); }
+@supports (animation-timeline: scroll()) {
+  /* 그림자는 칠하지 않고 미리 그린 층의 투명도만 바꾼다(스크롤 중 다시 그리기 없음). */
+  /* 맨 위에선 배경도 비워 본문 위쪽 빛 번짐이 머리줄까지 이어지게 — 내용이 밑으로 들어가면 유리 배경이 차오른다.
+     스크롤할 게 없으면(타임라인 비활성) 애니메이션이 안 걸리니 기본값을 투명으로 둔다. */
+  .page:not(.page-multilive, .page-multichat, .page-chatonly) > .page-header {
+    border-bottom-color: transparent; background-color: transparent;
+    animation: mo-header-glass linear both; animation-timeline: scroll(nearest block); animation-range: 0 48px;
+  }
+  @keyframes mo-header-glass { from { background-color: transparent; } to { background-color: var(--glass); } }
+  .page:not(.page-multilive, .page-multichat, .page-chatonly) > .page-header::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; pointer-events: none;
+    border-top: 1px solid var(--border-subtle); background: linear-gradient(rgba(0, 0, 0, .14), transparent);
+    opacity: 0; animation: mo-header-lift linear both; animation-timeline: scroll(nearest block); animation-range: 0 48px;
+    translate: 0 100%;
+  }
+  @keyframes mo-header-lift { to { opacity: 1; } }
+}
+
+/* ══ 모션 2차 (2026-10-24) — 비어 있던 곳을 채운다. 규칙은 같다: transform 계열·opacity 만, 무한 반복 없음,
+   다시 그릴 때마다 되풀이되는 곳(채팅·설정·사이드바 폴링)에는 걸지 않는다. 모션 줄이기는 전역 규칙이 끝 상태로. ══ */
+
+/* ── 세그먼트 판 — 고른 칸 아래로 미끄러진다(motion.js installSegmentGlider) ── */
+/* 판이 붙기 전부터 relative — 첫 배치가 고른 칸의 offset 을 먼저 읽고 판을 넣을 수 있게(넣은 뒤 읽으면 강제 동기 레이아웃, perf P01). */
+.segmented { position: relative; }
+.segmented.has-glider { isolation: isolate; }
+.seg-glider {
+  position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; opacity: 0;
+  border-radius: var(--glider-r, var(--radius-sm)); background: var(--glider-bg, var(--surface-base)); box-shadow: var(--glider-shadow, var(--shadow-sm));
+  transition: translate .36s var(--ease-spring), width .3s var(--ease-emph), height .3s var(--ease-emph), opacity var(--dur-2) ease;
+  /* 크기 전환은 남긴다(scale 이면 둥근 모서리·그림자가 늘어난다, 41차 M-09). 크기는 인라인 width/height 로만 정해지는 자식 없는 잎이라
+     크기·배치를 봉쇄해 전환 프레임의 배치가 판 밖(세그먼트 줄·화면)으로 번지지 않게 한다(42차 N-10). paint 는 그림자 때문에 빼둔다. */
+  contain: size layout style;
+}
+.seg-glider.instant { transition: none; }
+.segmented.has-glider > .seg.active { background: transparent; box-shadow: none; }
+.segmented.has-glider > .seg { transition: color var(--dur-2) var(--ease-out), scale .32s var(--ease-spring); } /* [55차 D] 누름·복귀 scale 도 */
+.segmented.has-glider > .seg:active:not(:disabled) { transition-duration: var(--dur-2), var(--dur-1); }
+.segmented.live-mode-seg { --glider-bg: var(--surface-popover); --glider-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border); --glider-r: 7px; }
+.segmented.live-mode-seg.has-glider .seg.active { background: transparent; box-shadow: none; }
+/* 판을 다시 재는 한 프레임(motion.js remeasure — 화면 전환·다시 그리기 뒤 레이아웃을 기다린다) — 판은 감추고 고른 칸이 판과 같은 면을 그린다. */
+.segmented.has-glider[data-glider-wait] > .seg.active,
+.segmented.live-mode-seg.has-glider[data-glider-wait] .seg.active { background: var(--glider-bg, var(--surface-base)); box-shadow: var(--glider-shadow, var(--shadow-sm)); }
+.segmented.live-mode-seg .seg.active svg { transition: color var(--dur-3) var(--ease-out); }
+
+/* ── 머리줄 — 화면에 들어올 때 아이콘 칩이 톡, 제목·설명이 살짝 따라 미끄러진다 ── */
+.page:not([hidden]) > .page-header .ph-icon { animation: mo-pop .42s var(--ease-spring) .04s backwards; }
+.page:not([hidden]) > .page-header .ph-text { animation: mo-nudge .34s var(--ease-emph) .06s backwards; }
+@keyframes mo-nudge { from { opacity: 0; translate: -6px 0; } to { opacity: 1; translate: 0 0; } }
+
+/* ── 빈 화면·실패 화면 — 로고가 톡, 글이 떠오른다(불러오는 중은 제외) ── */
+.empty:not(.loading) { animation: mo-rise var(--dur-4) var(--ease-emph) backwards; }
+.empty:not(.loading) > .empty-logo { animation: mo-pop .5s var(--ease-spring) .08s backwards; }
+
+/* ── 기본 등급(balanced)에서도 카드 격자가 앞에서부터 차례로 — 풍부(rich)보다 짧고 가볍게, 처음 8장만 ── */
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(-n+8), :root[data-motion="balanced"] .category-grid > :nth-child(-n+8) > .category-card > .category-art { animation: mo-rise .3s var(--ease-emph) backwards; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(2), :root[data-motion="balanced"] .category-grid > :nth-child(2) > .category-card > .category-art { animation-delay: 20ms; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(3), :root[data-motion="balanced"] .category-grid > :nth-child(3) > .category-card > .category-art { animation-delay: 40ms; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(4), :root[data-motion="balanced"] .category-grid > :nth-child(4) > .category-card > .category-art { animation-delay: 60ms; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(5), :root[data-motion="balanced"] .category-grid > :nth-child(5) > .category-card > .category-art { animation-delay: 75ms; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(6), :root[data-motion="balanced"] .category-grid > :nth-child(6) > .category-card > .category-art { animation-delay: 90ms; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(7), :root[data-motion="balanced"] .category-grid > :nth-child(7) > .category-card > .category-art { animation-delay: 105ms; }
+:root[data-motion="balanced"] :is(.grid, .shelf) > :nth-child(8), :root[data-motion="balanced"] .category-grid > :nth-child(8) > .category-card > .category-art { animation-delay: 120ms; }
+}
+
+/* ── 다시 그린 목록 — 이미 보이던 내용을 갈아 끼운 것(motion.js swapContent)은 떠오르지 않는다 ── */
+.no-enter > :is(.grid, .channel-list, section), .no-enter .pop-clip-body > .grid, .no-enter :is(.grid, .shelf, .category-grid) > *, .no-enter .category-grid .category-art,
+.no-enter .empty:not(.loading), .no-enter .empty:not(.loading) > .empty-logo, .ip-scroll.no-enter > * { animation: none !important; }
+/* [49차] 채팅 목록의 빈 자리('메시지 대기 중…')는 등장 모션 없이. 채널을 바꿀 때마다(멀티라이브 포커스 이동·단독 보기 전환) 목록을
+   비우며 생기는데, 채팅 칸 높이 전체(min-height 100%, 2160p 에서 약 1900px)를 0.4초 동안 떠오르게 해 패인 이동과 같은 때 돌았다.
+   곧 지난 기록 50줄로 바뀌는 잠깐의 자리라 움직일 까닭이 없다. */
+.chat-list > .empty { animation: none; }
+
+/* ── 명령 팔레트 — 열 때만 항목이 차례로(palette.js 가 .opening 을 잠깐 단다) ── */
+.palette-scrim.opening .palette-item { animation: mo-rise .26s var(--ease-emph) backwards; animation-delay: calc(var(--i, 0) * 14ms + 40ms); }
+
+/* ── 숫자 배지 — 늘어나면 톡 ── */
+.nav-badge.bump { animation: mo-pop .34s var(--ease-spring) backwards; }
+
+/* ── 새로고침 — 누르면 아이콘이 한 바퀴(motion.js installMicroMotion) ── */
+@keyframes mo-spin-once { from { rotate: 0deg; } to { rotate: 360deg; } }
+svg.spin-once { animation: mo-spin-once .62s var(--ease-emph); }
+
+/* ── 토스트 — 동작이 있는 알림은 남은 시간을 아래 줄로 ── */
+.toast-stack .toast:has(.toast-timer) { position: relative; overflow: hidden; }
+.toast-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--primary); opacity: .7; transform-origin: left center; animation: mo-timer linear both; }
+/* 마우스·초점이 머무는 동안 남은 시간도 멈춘다(dom.js toast — 40차 T-D06) */
+.toast.held .toast-timer { animation-play-state: paused; }
+@keyframes mo-timer { from { scale: 1 1; } to { scale: 0 1; } }
+
+/* ── 라이브 단독 보기 머리줄 채널 칩 — 판·누름·아바타·× 모핑은 multilive.css "칩 줄 — 요즘 방식으로 다듬기"(2026-11-20) 한곳에서 정한다.
+   칩은 한 판 안에 있어(넘치면 가로로 넘김) 뜨거나 번지면 판 끝에서 잘린다 — 칩은 제자리, 아바타만 커진다. ── */
+
+/* ── 모션 줄이기 — 위에서 더한 반복 없는 모션도 끈다(시간 0 전역 규칙 + 가리킴의 이동·크기 없앰) ── */
+@media (prefers-reduced-motion: reduce) {
+  .toast-timer { display: none; }
+  .ml-watch-chip:hover, .ml-watch-chip :is(.ml-watch-av, img, .ml-watch-dot) { translate: none !important; scale: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .toast-timer { display: none; }
+:root[data-motion="reduced"] :is(.ml-watch-chip:hover, .ml-watch-chip .ml-watch-av, .ml-watch-chip img, .ml-watch-chip .ml-watch-dot) { translate: none !important; scale: none !important; }
+}
+
+/* ══ 아이콘 호버 (2026-10-24) — 사이드바·계정 메뉴 아이콘이 마우스를 올리면 제 모양대로 한 번 움직인다 ══
+   - motion.js installIconHover 가 들어올 때 .hm 을 달고 hm-* 가 모두 끝나면 뗀다(스쳐도 끝까지, 다시 들어와도 겹치지 않게).
+   - transform 개별 속성(translate·rotate·scale)과 opacity 만 — 합성 단계에서 끝나 다시 그리기가 없다. 상시 도는 것은 없다.
+   - SVG 안쪽 도형을 따로 움직일 때는 transform-box: fill-box 로 도형 자신을 기준점으로 삼는다.
+   - 접힌 레일·펼친 사이드바, 밝은·어두운 테마 모두 같은 그림(currentColor)을 쓰므로 그대로 맞는다. */
+:root {
+  --hm-dur: .6s;
+  --hm-ease: cubic-bezier(.3, .7, .4, 1);
+}
+.nav-icon svg, .quick-search svg, .sidebar-toggle svg, .ap-icon svg, .login-icon svg { transform-origin: 50% 50%; }
+
+/* 홈 — 집이 살짝 웅크렸다 콩 뛴다 */
+@keyframes hm-hop {
+  0% { translate: 0 0; scale: 1; }
+  22% { translate: 0 1px; scale: 1.1 .88; }
+  50% { translate: 0 -3.5px; scale: .94 1.08; }
+  78% { translate: 0 0; scale: 1.04 .96; }
+  100% { translate: 0 0; scale: 1; }
+}
+.hm[data-route="home"] .nav-icon svg { transform-origin: 50% 90%; animation: hm-hop var(--hm-dur) var(--hm-ease); }
+
+/* 팔로잉 — 하트가 두 번 두근 */
+@keyframes hm-beat {
+  0% { scale: 1; } 14% { scale: 1.24; } 28% { scale: .96; } 42% { scale: 1.16; } 70%, 100% { scale: 1; }
+}
+.hm:is([data-route="following"], [data-ap-route="following"]) svg { animation: hm-beat .72s ease-out; }
+
+/* 인기 — 불꽃이 아래를 축으로 일렁인다 */
+@keyframes hm-flicker {
+  0% { rotate: 0deg; scale: 1; }
+  20% { rotate: -7deg; scale: 1.04 1.12; }
+  45% { rotate: 6deg; scale: .98 1.04; }
+  70% { rotate: -3deg; scale: 1.02 1.08; }
+  100% { rotate: 0deg; scale: 1; }
+}
+.hm[data-route="popular"] .nav-icon svg { transform-origin: 50% 92%; animation: hm-flicker .66s ease-in-out; }
+
+/* 카테고리 — 네 타일이 시계 방향으로 차례로 톡 */
+@keyframes hm-tile { 0%, 100% { scale: 1; } 40% { scale: .62; } 72% { scale: 1.1; } }
+.hm[data-route="categories"] .nav-icon rect { transform-box: fill-box; transform-origin: center; animation: hm-tile .44s var(--hm-ease) both; }
+.hm[data-route="categories"] .nav-icon rect:nth-child(2) { animation-delay: 70ms; }
+.hm[data-route="categories"] .nav-icon rect:nth-child(4) { animation-delay: 140ms; }
+.hm[data-route="categories"] .nav-icon rect:nth-child(3) { animation-delay: 210ms; }
+
+/* 라이브 — 화면이 눌렸다 튀어 오르며 살짝 기운다(전원 켜는 느낌) */
+@keyframes hm-tune {
+  0% { scale: 1; rotate: 0deg; }
+  25% { scale: .86; rotate: 0deg; }
+  55% { scale: 1.14; rotate: -5deg; }
+  80% { scale: .98; rotate: 2deg; }
+  100% { scale: 1; rotate: 0deg; }
+}
+.hm[data-route="live"] .nav-icon svg { animation: hm-tune var(--hm-dur) var(--hm-ease); }
+
+/* 멀티채팅 — 두 말풍선이 번갈아 말하듯 들썩 */
+@keyframes hm-chat-a { 0%, 100% { translate: 0 0; rotate: 0deg; } 35% { translate: -1px -2.5px; rotate: -8deg; } 70% { translate: 0 .5px; rotate: 2deg; } }
+@keyframes hm-chat-b { 0%, 100% { translate: 0 0; rotate: 0deg; } 35% { translate: 1px -2px; rotate: 8deg; } 70% { translate: 0 .5px; rotate: -2deg; } }
+.hm[data-route="multichat"] .nav-icon path { transform-box: fill-box; transform-origin: 30% 100%; animation: hm-chat-a .5s var(--hm-ease) both; }
+.hm[data-route="multichat"] .nav-icon path + path { transform-origin: 70% 100%; animation-name: hm-chat-b; animation-delay: 140ms; }
+
+/* 보관함 — 책꽂이가 한쪽으로 기울었다 제자리 */
+@keyframes hm-lean { 0% { rotate: 0deg; } 30% { rotate: -11deg; } 60% { rotate: 5deg; } 82% { rotate: -2deg; } 100% { rotate: 0deg; } }
+.hm:is([data-route="library"], [data-ap-route="library"]) svg { transform-origin: 20% 95%; animation: hm-lean .64s ease-in-out; }
+
+/* 통계 — 막대가 줄었다가 쑥 솟는다 */
+@keyframes hm-grow { 0% { scale: 1; } 30% { scale: 1 .55; } 65% { scale: 1 1.14; } 85% { scale: 1 .97; } 100% { scale: 1; } }
+.hm:is([data-route="stats"], [data-ap-route="stats"]) svg { transform-origin: 50% 84%; animation: hm-grow var(--hm-dur) var(--hm-ease); }
+
+/* 검색 — 돋보기가 찾듯이 좌우로 훑는다 */
+@keyframes hm-seek {
+  0% { translate: 0 0; rotate: 0deg; }
+  25% { translate: -1.5px -1px; rotate: -14deg; }
+  55% { translate: 1.5px .5px; rotate: 10deg; }
+  80% { translate: 0 0; rotate: -4deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+.hm[data-route="search"] .nav-icon svg, .quick-search.hm svg { transform-origin: 45% 45%; animation: hm-seek var(--hm-dur) ease-in-out; }
+
+/* 설정 — 톱니가 한 칸 돈다(톱니 8개라 90° 돌면 처음 모양과 같아 끝에 튀지 않는다) */
+@keyframes hm-gear { from { rotate: 0deg; } to { rotate: 90deg; } }
+.hm:is([data-route="settings"], [data-ap-route="settings"]) svg { animation: hm-gear .7s var(--ease-spring); }
+
+/* 사이드바 접기 — 가운데 칸막이가 접히는 방향으로 슬쩍(접힌 레일에선 펼치는 쪽으로) */
+@keyframes hm-divider { 0%, 100% { translate: 0 0; } 45% { translate: var(--hm-dx, -3px) 0; } }
+.sidebar-toggle.hm svg path { animation: hm-divider .46s var(--hm-ease); }
+.sidebar.collapsed .sidebar-toggle { --hm-dx: 3px; }
+
+/* 계정 — 아바타가 톡, 로그인·로그아웃 화살표는 나가는 쪽으로 */
+@keyframes hm-pop { 0%, 100% { scale: 1; } 40% { scale: 1.1; } 70% { scale: .97; } }
+@keyframes hm-nudge { 0%, 100% { translate: 0 0; } 40% { translate: var(--hm-dx, 3px) 0; } 70% { translate: calc(var(--hm-dx, 3px) * -.25) 0; } }
+.account-trigger.hm .account-avatar, .side-live.hm .side-live-avatar { animation: hm-pop .5s var(--hm-ease); }
+.account-login.hm .login-icon svg { animation: hm-nudge .5s var(--hm-ease); }
+.ap-item.hm[data-action="logout"] svg { --hm-dx: -3px; animation: hm-nudge .5s var(--hm-ease); }
+.ap-item.hm[data-ap-menu="shortcuts"] svg { animation: hm-pop .46s var(--hm-ease); }
+@keyframes hm-info { 0%, 100% { rotate: 0deg; } 30% { rotate: -12deg; } 65% { rotate: 8deg; } }
+.ap-item.hm[data-ap-menu="about"] svg { animation: hm-info .55s ease-in-out; }
+
+/* 포인터 진입 시에만 C 위를 따라 강조색이 한 번 지나간다. */
+.brand-mark svg.brand-trace {
+  position:absolute; inset:0; width:124.3%; height:124.3%; margin:-12.15%;
+  color:var(--brand-play); pointer-events:none; opacity:0;
+}
+.brand.hm .brand-trace { animation:hm-brand-trace .58s ease-in-out; stroke-dasharray:360 1500; }
+@keyframes hm-brand-trace {
+  from { stroke-dashoffset:360; opacity:0; }
+  18%, 72% { opacity:1; }
+  to { stroke-dashoffset:-1380; opacity:0; }
+}
+.brand.hm .brand-play { animation:hm-brand-nudge .35s ease-out .2s; }
+@keyframes hm-brand-nudge {
+  0%,100% { transform:none; }
+  40% { transform:translateX(.16em) scale(1.09); }
+}
+/* ── 모션 줄이기 — 달리지도 않지만(motion.js) 혹시 붙어 있어도 멈춘 그대로 ── */
+@media (prefers-reduced-motion: reduce) {
+  .hm :is(svg, svg *, .app-logo, .brand-mark, .brand-play, .account-avatar, .side-live-avatar) { animation: none !important; }
+  .brand-trace { display: none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .hm :is(svg, svg *, .app-logo, .brand-mark, .brand-play, .account-avatar, .side-live-avatar) { animation: none !important; }
+:root[data-motion="reduced"] .brand-trace { display: none; }
+}
+
+/* ── 라이브 메뉴 라우팅·머리줄 (UX 리뷰) ── */
+/* 머리줄 높이 하나로(DS-1) — 라이브 목록·예전 시청 화면도 멀티라이브(위아래 8px + 전환 버튼 30px)와 같은 46px.
+   [라이브|멀티라이브] 전환 버튼이 화면을 오가도 위아래로 뛰지 않는다. */
+.page[data-page="live"] > .page-header.ph-compact,
+.viewer-header.ph-compact { padding-top: var(--sp-sm); padding-bottom: var(--sp-sm); }
+/* 라이브 목록은 멀티라이브처럼 머리줄을 페이지 맨 위에 고정하고 아래 .live-scroll 만 스크롤한다 — 페이지 전체가
+   스크롤하면 스크롤 막대(10px)만큼 머리줄 폭이 줄어 오른쪽 버튼이 화면을 오갈 때마다 옆으로 뛰었다.
+   머리줄 모양(위치·여백·유리 배경·아래 선)도 멀티라이브 머리줄과 같게. */
+.page[data-page="live"] { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.page[data-page="live"][hidden] { display: none; }
+.page[data-page="live"] > .page-header.ph-compact {
+  flex: none; position: relative; top: auto; margin: 0; padding: var(--sp-sm);
+  background: var(--glass); border-bottom-color: var(--border-subtle); animation: none;
+}
+.page[data-page="live"] > .page-header::after { display: none; }
+.page[data-page="live"] > .live-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-sm) var(--sp-xxl) var(--sp-xl); }
+/* 머리줄 새로고침도 멀티라이브 툴바 버튼과 같은 30px — 36px 이면 머리줄이 그만큼 높아진다 */
+.page[data-page="live"] > .page-header.ph-compact .icon-btn.round { width: 30px; height: 30px; }
+/* 라이브 목록만 전환한다. 재생 중인 iframe과 채팅을 통째로 투명하게 만들지 않는다. */
+.page:is([data-page="live"], .page-multilive):not([hidden]) { animation: none; }
+.page:is([data-page="live"], .page-multilive) > .page-header :is(.ph-icon, .ph-text) { animation: none; }
+.page[data-page="live"]:not([hidden]) > .live-scroll { animation: page-in var(--dur-2) var(--ease-out) backwards; }
+@media (prefers-reduced-motion: reduce) { .page:is([data-page="live"], .page-multilive) > :is(.live-scroll, .ml-body) { animation: none !important; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .page:is([data-page="live"], .page-multilive) > :is(.live-scroll, .ml-body) { animation: none !important; }
+}
+/* 섹션 안 짧은 안내(로그인·한쪽 실패) */
+.live-note { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--text-tertiary); font-size: var(--fs-caption); }
+/* 숫자가 갱신돼도 폭이 흔들리지 않게(DT-3) */
+.recent-meta, .badge-viewers, .badge-uptime { font-variant-numeric: tabular-nums; }
+
+/* ══ 버튼 모션 (2026-10-28) — 앱의 모든 단추가 누르면 들어가고, 올리면 반응하고, 키보드 초점은 고리가 조여 들며 생긴다 ══
+   - 위 "누름 피드백" 목록에 없는 단추도 빠짐없이: 기본값은 :where() 로 걸어 우선순위가 0 — 단추마다 따로 정한
+     누름 크기·전환(넓은 줄 .985, 링크 .97 등)이 있으면 그쪽이 이긴다. 따로 transition 을 쓴 단추는 들어가는 것만 바로, 나머지는 그대로.
+   - 카드(.card 등 div·a)는 넣지 않는다 — 카드는 위 "카드" 규칙이 transform 으로 따로 누른다(겹치면 두 번 줄어든다).
+     글자 단추(.btn)도 같은 까닭으로 뺀다 — 위 "누름 피드백"의 transform(.965)이 맡는다. 넓은·재시도 .btn 은 아래에서 transform 값만 바꾼다.
+   - transform 계열(scale·translate)·opacity 만 움직여 합성 단계에서 끝난다. 상시 도는 것은 없다.
+   - 모션 줄이기·절약이면 크기·이동을 없애고 시간은 app.css 전역 규칙이 0 으로 만든다. */
+
+/* ── 누름 — 기본(작은 단추 크기) ── */
+:where(button, a.btn) {
+  transition-property: background-color, color, border-color, box-shadow, opacity, scale, translate;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), .32s, var(--dur-3);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring), var(--ease-out);
+}
+:where(button:not(.btn):active:not(:disabled)) { scale: .95; transition-duration: var(--dur-1); }
+/* 넓은 줄·큰 단추는 덜 — 화면 폭만큼 긴 줄이 5% 줄면 출렁여 보인다. .btn(더 보기·복원)은 transform 으로 같은 값 — 한 번만 줄게 */
+:is(.history-row, .discover-item, .picker-row, .ml-mc-cell-head, .quick-search, .load-more, .side-more, .ml-restore):active:not(:disabled):where(:not(.btn)) { scale: .985; }
+.btn:is(.load-more, .ml-restore):active:not(:disabled) { transform: scale(.985); }
+/* 끌어 옮기는 손잡이는 누르는 동안 끌기라 그대로 */
+.ml-drag:active { scale: none; }
+:is(.side-quick-btn, .overlay-retry, .ml-state-retry, .ml-merge-btn, .mc-chip, .ip-chip, .ml-live-pill):active:not(:disabled):where(:not(.btn)) { scale: .96; }
+.btn.overlay-retry:active:not(:disabled) { transform: scale(.96); }
+/* 이 단추들은 예전 transition 이 scale 을 빼고 있어 들어갔다 나올 때 툭 끊겼다 — 같은 스프링으로 */
+.side-quick-btn { transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out) /* [55차 D] 글자색도 */, transform .3s var(--ease-spring), scale .3s var(--ease-spring); }
+.side-quick-btn:active { transform: none; }
+.mwi-lb-btn { transition: background var(--dur-2) var(--ease-out), scale .32s var(--ease-spring); }
+.mwi-lb-btn:hover { background: rgba(255, 255, 255, .18); }
+.mwi-lb-btn:active { scale: .9; transition-duration: var(--dur-1); }
+.ml-center-play { transition: transform .32s var(--ease-spring), background var(--dur-2) var(--ease-out), scale .32s var(--ease-spring); }
+.ml-center-play:active { scale: .92; transition-duration: var(--dur-1); }
+
+/* ── 호버 — 글자 단추는 1px 떠오르고, 아이콘 단추는 아이콘이 톡 커진다 ── */
+.btn {
+  transition-property: background, color, border-color, box-shadow, filter, transform, translate;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), .3s, var(--dur-3);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring), var(--ease-out);
+}
+/* 채널 추가(.ch-add)는 떠오름·번짐 없이 단추 안쪽 빛으로 — 끝의 "채널 추가 단추" */
+.btn:hover:not(:disabled):not(:active):where(:not(.ch-add)) { translate: 0 -1px; }
+.btn:not(.ghost):hover:not(:disabled):not(:active):where(:not(.ch-add)) { box-shadow: var(--shadow-sm), 0 6px 16px -10px rgba(0, 0, 0, .35); }
+.btn.primary:hover:not(:disabled):not(:active):where(:not(.ch-add)) { box-shadow: 0 8px 22px var(--primary-glow); }
+:is(.icon-btn, .ml-tb-icon, .chat-hbtn, .ml-pane-btn, .ml-pane-close, .ml-watch-btn, .ip-toggle, .mwi-btn, .side-quick-btn, .back-btn) svg {
+  transition: scale .32s var(--ease-spring), rotate .32s var(--ease-spring);
+}
+.back-btn svg { transition: scale .32s var(--ease-spring), rotate .32s var(--ease-spring), translate .32s var(--ease-spring); }
+:is(.icon-btn, .ml-tb-icon, .chat-hbtn, .ml-pane-btn, .ml-pane-close, .ml-watch-btn, .ip-toggle, .mwi-btn.icon, .side-quick-btn):hover:not(:disabled) svg { scale: 1.1; }
+.back-btn:hover svg { translate: -2px 0; }
+
+/* ── 아이콘 한 번 움직임(motion.js installIconHover, 위 "아이콘 호버"와 같은 .hm 방식) ── */
+/* 닫기 — X 가 90° 돌아 제자리(대칭이라 끝 모양이 같다) */
+@keyframes hm-close { from { rotate: 0deg; } to { rotate: 90deg; } }
+:is(.ml-pane-close, .mwi-lb-btn.close, #viewer-close, [data-add="close"], [data-mc="remove"], .studio-close).hm svg { animation: hm-close .42s var(--ease-spring); }
+/* 바깥에서 열기 — 화살표가 빠져나가는 쪽(오른쪽 위)으로 슬쩍 */
+@keyframes hm-out { 0%, 100% { translate: 0 0; } 40% { translate: 2.5px -2.5px; } 70% { translate: -.5px .5px; } }
+:is([data-mwi="external"], [data-action="open-external"]).hm svg { animation: hm-out .5s var(--hm-ease); }
+/* 채널 홈 — 사이드바 홈과 같은 콩 뛰기 */
+[data-mwi="channel"].hm svg { transform-origin: 50% 90%; animation: hm-hop var(--hm-dur) var(--hm-ease); }
+/* 사진 넘기기 — 가는 쪽으로 */
+.mwi-lb-btn.prev.hm svg { --hm-dx: -3px; animation: hm-nudge .46s var(--hm-ease); }
+.mwi-lb-btn.next.hm svg { --hm-dx: 3px; animation: hm-nudge .46s var(--hm-ease); }
+
+/* ── 모션 줄이기 — transform 으로 하는 누름·호버 크기도 없앤다(위 규칙들은 scale·translate 만 없앴다 — 시간 0 이면 크기가 뚝 바뀌었다) ── */
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .card, .category-card):active:not(:disabled),
+  .card:hover .thumb img, .category-item:hover .category-art img { transform: none !important; }
+  /* 카드·카테고리 카드 호버 2px 떠오름도 — 시간 0 이면 뚝 뛰었다(42차 N-03). 테두리·그림자는 남는다 */
+  .card:hover, .category-item:hover > .category-card { transform: none !important; }
+  .category-item:hover > .category-pin { translate: none; }
+  /* 가운데 재생 버튼(1.06·누름 .92)·홈 큰 카드 그림(1→1.03)도 — 줄이기에서 호버하면 크기가 뚝 바뀌었다(41차 M-06) */
+  :is(.stage-center-play, .ml-center-play):is(:hover, :active) { transform: none !important; scale: none !important; }
+  .hero-main:hover .hero-media img { transform: none; }
+  /* [69차] 레일 아바타·추가 목록 썸네일 확대·보관함 화살표 이동도 */
+  .rail-item:hover, .ml-addrow-open:hover .ml-addrow-thumb img, .lib-ov-card:hover .lib-ov-chev { transform: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.btn:active, .card:active, .category-card:active, .card:hover .thumb img, .category-item:hover .category-art img) { transform: none !important; }
+:root[data-motion="reduced"] :is(.card:hover, .category-item:hover > .category-card) { transform: none !important; }
+:root[data-motion="reduced"] .category-item:hover > .category-pin { translate: none; }
+:root[data-motion="reduced"] :is(.stage-center-play, .ml-center-play):is(:hover, :active) { transform: none !important; scale: none !important; }
+:root[data-motion="reduced"] .hero-main:hover .hero-media img { transform: none; }
+:root[data-motion="reduced"] :is(.rail-item:hover, .ml-addrow-open:hover .ml-addrow-thumb img, .lib-ov-card:hover .lib-ov-chev) { transform: none !important; }
+}
+
+/* ── 키보드 초점 — 고리가 바깥에서 조여 들며 나타난다(outline-offset·색만, 초점이 옮겨 갈 때 한 번) ── */
+@keyframes mo-focus-ring { from { outline-color: transparent; outline-offset: 6px; } }
+:where(button, a, [role="button"], [role="tab"], .card, input[type="checkbox"]):focus-visible { animation: mo-focus-ring .24s var(--ease-out); }
+
+/* ── 모션 줄이기 — 호버로 더한 크기·이동만 없앤다(색 변화는 남는다) ── */
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover, .mwi-hero .mwi-btn:hover,
+  :is(.icon-btn, .ml-tb-icon, .chat-hbtn, .ml-pane-btn, .ml-pane-close, .ml-watch-btn, .ip-toggle, .mwi-btn, .side-quick-btn, .back-btn):hover svg { scale: none !important; translate: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.btn:hover, .mwi-hero .mwi-btn:hover,
+  :is(.icon-btn, .ml-tb-icon, .chat-hbtn, .ml-pane-btn, .ml-pane-close, .ml-watch-btn, .ip-toggle, .mwi-btn, .side-quick-btn, .back-btn):hover svg) { scale: none !important; translate: none !important; }
+}
+
+/* ══ primary 단추 — 빛을 받는 키 (2026-11-14) ════════════════════════════════════════════
+   대상: 모든 .btn.primary · 채팅 '새 메시지'(.chat-jump) · 추가 서랍 줄의 +(.ml-addrow-act).
+         뺀다: 채널 추가(.ch-add — motion.css 끝 "채널 추가 단추"가 정한다), 채팅 스킨의 노란 보내기 단추(납작한 그대로).
+         aria-disabled(가득 참 등 — 탭 순서에 남지만 누를 수 없음)는 쉼 모양 그대로, 호버·누름에 반응하지 않는다.
+   예전엔 단추 뒤로 브랜드색이 흐릿하게 번졌다 — .btn.primary 쉼 0 6px 18px·호버 0 8px 22px·누름 0 3px 10px, '새 메시지' 호버 0 6px 18px,
+   서랍 + 0 4px 12px, '채널 홈' 쉼·호버의 흰 그림자. 그리고 app.css 의 .btn:hover 회색 바탕·테두리가 .btn.primary 의 초록 채움을 덮어
+   다크 호버 글자 대비가 1.44 였다(6d80f5e~, app.css 에서 primary 를 뺐다).
+   이제 채널 추가 단추(PR #114, motion.css 끝 "채널 추가 단추")와 같은 말로 그린다 — 단추 밖에는 아무것도 그리지 않고 빛이 단추 "안"에 맺힌다:
+   - 쉼: 브랜드색 면 + 위 모서리 1px 빛 + 아래 1px 턱(키 옆면) + 단추 아래 3px 안에서 끝나는 접촉 그림자.
+     '새 메시지'는 채팅 위에 떠 있어 원래의 높이 그림자(--shadow-md, 무채색)를 그대로 둔다 — 호버해도 바뀌지 않는다.
+   - 호버·키보드 초점: 면 위쪽이 밝아지고 테두리 바로 안쪽 1px 에 빛이 맺힌다(::before 한 겹을 opacity 로). 턱은 2px. 제자리(떠오름 없음).
+     초점에는 2px 띄운 테두리를 --primary-text 로 — 라이트의 --primary(#00d38a)는 밝은 바탕에서 1.5~1.9:1 이라 3:1 이 안 됐다.
+   - 누름: 면이 조금 어두워지고 턱 대신 안쪽 그림자. 줄어드는 크기는 단추마다 원래 누름 규칙 그대로다(여기서 바꾸지 않는다).
+   - 꺼짐(:disabled): 쉼 모양 그대로 흐리게(app.css opacity .45), 호버·누름 변화 없음.
+   채널 추가의 광택 띠(::after)는 넣지 않는다 — 화면마다 여러 개 있는 단추라 지나가는 빛이 시끄럽다.
+   움직이는 것은 ::before 의 opacity 뿐(합성 단계). 그림자는 상태가 바뀔 때 한 번 다시 칠한다(.btn.primary 전환 목록에서 뺐다).
+   특이도: 위 "누름 피드백"·"호버" 의 .btn.primary 글로우 규칙과 같거나 높고 뒤에 있어 덮는다. 빼는 조건은 :where() 라 특이도를 더하지 않는다.
+   모양은 --pk-* 값으로 받는다. */
+:where(.btn.primary:not(.ch-add, .chat-skin .chat-input .btn), .chat-jump, .ml-addrow-act) {
+  --pk-face: var(--primary); --pk-shade: var(--on-primary);
+  /* Air — 밝은 윗선과 호버용 남색 음영 */
+  --pk-hi: rgba(255, 255, 255, .08);     /* 위 모서리 1px */
+  --pk-lit: rgba(36, 40, 48, .10);    /* 호버 윗빛 */
+  --pk-rim: rgba(36, 40, 48, .12);    /* 호버 — 테두리 바로 안쪽 1px 빛 */
+  /* 테두리와 바깥 그림자는 없애고 누를 때만 면을 어둡게 한다. */
+  --pk-edge: transparent;
+  --pk-lip: transparent;
+  --pk-drop: transparent;
+  --pk-press: color-mix(in srgb, var(--pk-face) 88%, #15181c);
+  position: relative; isolation: isolate;   /* ::before 를 면 위·글자 아래에 둔다. :where() 라 따로 정한 position(.chat-jump 의 absolute)이 이긴다 */
+}
+/* color-mix 이전 엔진(Safari 16.0·16.1 — 최소 사양 macOS 13.0 의 WKWebView) — var() 를 품은 color-mix 는 쓰는 자리에서 무효가 되어
+   테두리는 글자색(currentColor)으로, 그림자는 none 으로 떨어진다. 섞은 값은 위 변수로만 쓰고 여기서 반투명 검정으로 바꾼다. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :where(.btn.primary:not(.ch-add, .chat-skin .chat-input .btn), .chat-jump, .ml-addrow-act) {
+    --pk-edge: transparent; --pk-lip: transparent; --pk-drop: transparent; --pk-press: var(--pk-face);
+  }
+}
+/* 윗빛 + 테두리 안쪽 빛 — 한 겹이라 opacity 하나로 들고 난다. 면 위·글자 아래(z-index -1, 위 isolation) */
+:where(.btn.primary:not(.ch-add, .chat-skin .chat-input .btn), .chat-jump, .ml-addrow-act)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(to bottom, var(--pk-lit), transparent 60%);
+  box-shadow: inset 0 0 0 1px var(--pk-rim);
+  opacity: 0; transition: opacity var(--dur-2) var(--ease-out);
+}
+
+/* ── 글자 단추(.btn.primary) ── */
+.btn.primary:where(:not(.ch-add, .chat-skin .chat-input .btn)) {
+  border-color: var(--pk-edge);
+  box-shadow: inset 0 1px 0 var(--pk-hi), 0 1px 0 var(--pk-lip), 0 1px 2px var(--pk-drop);
+  transition-property: background-color, color, border-color, transform, translate;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), .3s, var(--dur-3);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring), var(--ease-out);
+}
+.btn.primary:is(:hover, :focus-visible):not(:disabled):not(:active):where(:not(.ch-add, .chat-skin .chat-input .btn, [aria-disabled="true"])) {
+  box-shadow: inset 0 1px 0 var(--pk-hi), 0 2px 0 var(--pk-lip), 0 2px 2px -1px var(--pk-drop); translate: none; filter: none;
+}
+.btn.primary:is(:hover, :focus-visible):not(:disabled):where(:not(.ch-add, .chat-skin .chat-input .btn, [aria-disabled="true"]))::before { opacity: 1; }
+.btn.primary:active:not(:disabled):where(:not(.ch-add, .chat-skin .chat-input .btn, [aria-disabled="true"])) {
+  background-color: var(--pk-press); box-shadow: inset 0 1px 2px var(--pk-drop); filter: none;
+}
+/* aria-disabled — 위 "누름 피드백"·"호버" 의 글로우·떠오름·눌림이 그대로 걸리니 쉼 모양으로 되돌린다(누르면 안내만 뜬다) */
+.btn.primary[aria-disabled="true"]:is(:hover, :active):not(:disabled):where(:not(.ch-add, .chat-skin .chat-input .btn)) {
+  box-shadow: inset 0 1px 0 var(--pk-hi), 0 1px 0 var(--pk-lip), 0 1px 2px var(--pk-drop); translate: none; scale: none; transform: none; filter: none;
+}
+/* 초점 테두리색 — 스킨 보내기 단추도(굵기·띄움은 app.css "키보드 포커스") */
+.btn.primary:focus-visible:where(:not(.ch-add)) { outline-color: var(--primary-text); }
+
+/* ── '새 메시지'(.chat-jump) — 떠 있는 알약. 높이 그림자는 그대로, 빛만 안쪽에 ── */
+.chat-jump { box-shadow: inset 0 1px 0 var(--pk-hi), 0 1px 0 var(--pk-lip), var(--shadow-md); }
+.chat-jump:is(:hover, :focus-visible):not(:active) { box-shadow: inset 0 1px 0 var(--pk-hi), 0 2px 0 var(--pk-lip), var(--shadow-md); }
+.chat-jump:is(:hover, :focus-visible)::before { opacity: 1; }
+.chat-jump:active { background-color: var(--pk-press); box-shadow: inset 0 1px 2px var(--pk-drop), var(--shadow-md); }
+.chat-jump:focus-visible { outline-color: var(--primary-text); }
+
+/* ── 추가 서랍 줄의 +(.ml-addrow-act) — 줄에 올리면 옅게 물들고(multilive.css), 단추에 올리면 채워진 작은 키 ── */
+.ml-addrow .ml-addrow-act:is(:hover, :focus-visible):not(:disabled):not(:active) { box-shadow: inset 0 1px 0 var(--pk-hi), 0 2px 0 var(--pk-lip); }
+.ml-addrow .ml-addrow-act:is(:hover, :focus-visible):not(:disabled)::before { opacity: 1; }
+.ml-addrow .ml-addrow-act:active:not(:disabled) { background-color: var(--pk-press); color: var(--on-primary); box-shadow: inset 0 1px 2px var(--pk-drop); }
+
+/* ── 모션 줄이기(시스템·앱 설정) — 빛은 바로 켜지고 꺼진다. 떠오름은 처음부터 없고 누름 크기는 위 전역 규칙(:active scale none)이 없앤다 ── */
+@media (prefers-reduced-motion: reduce) {
+  :where(.btn.primary:not(.ch-add, .chat-skin .chat-input .btn), .chat-jump, .ml-addrow-act)::before { transition: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :where(.btn.primary:not(.ch-add, .chat-skin .chat-input .btn), .chat-jump, .ml-addrow-act)::before { transition: none !important; }
+}
+
+/* ── 고대비(Windows 고대비 테마 — WebView2 forced-colors) — 흰빛 층은 시스템 색을 따르지 않으니 끄고(그림자는 엔진이 없앤다),
+   호버·초점은 시스템 강조색으로 보인다: 글자 단추는 테두리, 테두리 없는 단추는 안쪽 윤곽(초점이면 바깥 초점 테두리가 맡는다). ── */
+@media (forced-colors: active) {
+  :where(.btn.primary:not(.ch-add, .chat-skin .chat-input .btn), .chat-jump, .ml-addrow-act)::before { display: none; }
+  .btn.primary:is(:hover, :focus-visible):not(:disabled):where(:not(.ch-add, [aria-disabled="true"])) { border-color: Highlight; }
+  .btn.primary:hover:not(:disabled, :focus-visible, [aria-disabled="true"]),
+  :is(.chat-jump, .ml-addrow .ml-addrow-act, .mwi-hero .mwi-btn[data-mwi="channel"]):hover:not(:disabled, :focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* ── 썸네일 호버 미리보기(hover-preview.js) — 첫 장이 나오면 썸네일 위로 페이드인, 배지는 그 위에 ── */
+.thumb-preview {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover;
+  background: transparent; pointer-events: none; opacity: 0;
+  transition: opacity .25s var(--ease-out);
+}
+.preview-on > .thumb-preview { opacity: 1; }
+/* [56차 D] 영상이 추천 썸네일을 다 덮은 뒤에는 정지 그림의 확대 전환을 뺀다(가려진 채 6초 돌았다) — 덮인 동안 끝 크기로 두어,
+   영상이 걷힐 때는 그 크기에서 다시 이어 간다(hover-preview.js preview-covered) */
+.hero-media.preview-covered img { transition: none; }
+/* 영상이 나오면 재생 삼각형·어둡게 깔던 막은 걷는다(배지는 z-index 2 라 그대로 보인다). */
+.card .thumb.preview-on::before { opacity: 0 !important; }
+/* 받는 동안 — 아래 가장자리에 가는 빛줄기가 흐른다. */
+.preview-loading::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 2px; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent) 0 0 / 40% 100% no-repeat;
+  animation: thumb-preview-load 1s linear infinite; opacity: 1;
+}
+/* 카드 썸네일은 위 '.card .thumb::after'(어둡게 까는 막, 명시도 0,2,1)가 이겨 빛줄기 대신 위쪽 2px 검은 띠가 됐다 —
+   카드 안에서는 같은 이상 명시도로 다시 건다. 영상이 나오면 어둡게 까는 막도 걷는다. */
+.card .thumb.preview-loading::after {
+  inset: auto 0 0 0; height: 2px; z-index: 3; opacity: 1;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent) 0 0 / 40% 100% no-repeat;
+  animation: thumb-preview-load 1s linear infinite;
+}
+.card .thumb.preview-on::after { opacity: 0 !important; }
+/* [55차 D] 40% 폭 띠가 양 끝에서 다 빠져나가게 — -40%→140% 는 경계마다 16% 가 남아 반대편으로 튀었다 */
+@keyframes thumb-preview-load { from { background-position: -67% 0; } to { background-position: 167% 0; } }
+/* 시스템 모션 줄이기 — 미리보기는 앱 설정만 따라 계속 뜨는데(hover-preview.js), 전역 규칙이 이 무한 반복을 0.01ms 로 돌려
+   빛줄기가 매 프레임 아무 자리로 튀었다(깜빡임·매 프레임 다시 칠하기). 가운데에 멈춘 줄기로 둔다. */
+@media (prefers-reduced-motion: reduce) {
+  .preview-loading::after, .card .thumb.preview-loading::after { animation: none !important; background-position: 50% 0; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.preview-loading, .card .thumb.preview-loading)::after { animation: none !important; background-position: 50% 0; }
+}
+
+/* ══ 라이브 정보란·채널 화면 (2026-11-12) — 등장 순차·숫자·LIVE 맥동·탄성 호버·카드 기울기·배너 패럴랙스 ══
+   - 대상: 라이브 단독 보기·포커스 아래 채널 정보(.mwi-*, ml-watch-info.js), 채널 화면(.page-channel, channel.js).
+   - JS 쪽(숫자 카운트업·롤링, 카드 기울기·빛 번짐, 배너 마우스 패럴랙스, 탭 내용 방향 전환)은 live-motion.js.
+   - 성능: transform 계열(translate·scale·rotate·transform)·opacity 만. 등장은 처음 그릴 때(.mo-enter)만 —
+     즐겨찾기·새로고침으로 다시 그릴 때는 되풀이하지 않는다. 키프레임은 from 만 둬 끝은 원래 값(배지의 translate 등)을 쓴다.
+   - 무한 반복은 LIVE 맥동 하나(작은 점·배지 테두리, 2.4초에 한 번 퍼지는 고리). 창이 가려지면(:root.mo-hidden)·
+     카드가 화면 밖이면(.mo-off) 멈춘다. 멀티라이브 영상 칸에는 아무것도 걸지 않는다.
+   - 움직임 줄이기(시스템·설정 "절약")는 맨 아래에서 none — 전역 규칙(시간 0.01ms)이 무한 반복을 빨리 돌리지 않게. */
+@keyframes mo-in-up { from { opacity: 0; translate: 0 8px; } }
+@keyframes mo-in-left { from { opacity: 0; translate: 12px 0; } }
+@keyframes mo-in-pop { from { opacity: 0; scale: .55; } }
+@keyframes mo-in-zoom { from { opacity: 0; scale: 1.18; } }
+@keyframes mo-live-ping { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes mo-live-halo { 0% { transform: scale(1); opacity: .85; } 75%, 100% { transform: scale(1.3, 1.6); opacity: 0; } }
+@keyframes mo-star-pop { 0% { scale: .3; rotate: -50deg; } 55% { scale: 1.28; rotate: 8deg; } 100% { scale: 1; rotate: 0deg; } }
+
+/* ── 등장 — 아바타가 톡 튀어나오고, 이름·제목·정보 줄·단추가 차례로 ── */
+.mo-enter :is(.channel-avatar, .mwi-avatar) { animation: mo-in-pop .5s var(--ease-spring) backwards; }
+.mo-enter :is(.channel-avatar .strip-live, .mwi-live-tag) { animation: mo-in-pop .4s var(--ease-spring) .26s backwards; }
+.mo-enter .channel-hero-bg { animation: mo-in-zoom .9s var(--ease-emph) backwards; }
+.mo-enter :is(.channel-id, .mwi-name) { animation: mo-in-up var(--dur-4) var(--ease-emph) .08s backwards; }
+.mo-enter .mwi-title { animation: mo-in-up var(--dur-4) var(--ease-emph) .13s backwards; }
+.mo-enter .mwi-meta > * { animation: mo-in-up var(--dur-4) var(--ease-emph) backwards; animation-delay: .18s; }
+.mo-enter .mwi-meta > :nth-child(2) { animation-delay: .22s; }
+.mo-enter .mwi-meta > :nth-child(3) { animation-delay: .26s; }
+/* [56차 D] 단추 줄(라이브 보기·멀티라이브·치지직에서 열기 등)은 등장 효과를 걸지 않는다 — 붙는 즉시 눌리는데 지연(최대 .36s) 동안
+   투명해, 보이지 않는 단추가 눌렸다. 단추는 그려진 순간부터 보인다. */
+.mo-enter .channel-live-line { animation: mo-in-up var(--dur-4) var(--ease-emph) .3s backwards; }
+:is(.channel-hero, .mwi-hero).mo-enter ~ :is(.channel-tabs, .mwi-tabbar) { animation: mo-in-up var(--dur-4) var(--ease-emph) .3s backwards; }
+/* 탭 내용 — 머리가 막 떠오르는 중이면 그 뒤로(--mo-base), 탭을 바꿔 그린 것은 바로 */
+:is(.channel-hero, .mwi-hero).mo-enter ~ :is(.channel-tab-body, .mwi-body) { --mo-base: .32s; }
+/* 카드의 부모는 .grid, 그 부모가 .channel-tab-body — 예전 `.channel-tab-body.mo-enter > :is(.grid > .card)` 는 카드 자신의 부모를 탭 본문으로 요구해
+   한 장도 맞지 않았고 공용 mo-rise 가 대신 걸렸다(41차 M-03). */
+:is(.channel-tab-body.mo-enter > .channel-info, .channel-tab-body.mo-enter > .grid > .card:nth-child(-n+12), .channel-tab-body.mo-enter > .ci-grid > .ci-card, .mwi-tiles > .mwi-tile, .mwi-card, .mwi-grid > .card:nth-child(-n+48)) {
+  animation: mo-in-up .38s var(--ease-emph) backwards; animation-delay: calc(var(--mo-base, 0s) + var(--mo-n, 0) * 45ms);
+}
+.mwi-tags > span:nth-child(-n+12) { animation: mo-in-pop .34s var(--ease-spring) backwards; animation-delay: calc(var(--mo-base, 0s) + .26s + var(--mo-n, 0) * 30ms); }
+:is(.channel-tab-body > .channel-info, .ci-grid > .ci-card, :is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tiles > .mwi-tile, .mwi-tags > span):nth-child(2) { --mo-n: 1; }
+:is(.channel-tab-body > .channel-info, .ci-grid > .ci-card, :is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tiles > .mwi-tile, .mwi-tags > span):nth-child(3) { --mo-n: 2; }
+:is(.channel-tab-body > .channel-info, .ci-grid > .ci-card, :is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tiles > .mwi-tile, .mwi-tags > span):nth-child(4) { --mo-n: 3; }
+.ci-grid > .ci-card:nth-child(5) { --mo-n: 4; }
+.ci-grid > .ci-card:nth-child(6) { --mo-n: 5; }
+.ci-grid > .ci-card:nth-child(n+7) { --mo-n: 6; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(5) { --mo-n: 4; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(6) { --mo-n: 5; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(7) { --mo-n: 6; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(8) { --mo-n: 7; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(9) { --mo-n: 8; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(10) { --mo-n: 9; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(11) { --mo-n: 10; }
+:is(:is(.channel-tab-body, .mwi-body) .grid > .card, .mwi-tags > span):nth-child(12) { --mo-n: 11; }
+.mwi-card { --mo-n: 4; }
+/* [56차 D] 단독 보기 목록의 13번째부터는 공용 격자 규칙(풍부: 250ms, 균형: 효과 없음)이 아니라 12번째와 같은 때 — 예전엔 13번째가
+   12번째(495ms)보다 먼저 보였다. 48장까지만(그 뒤는 화면 밖) */
+.mwi-grid > .card:nth-child(n+13) { --mo-n: 11; }
+
+/* ── 숫자 — 폭이 흔들리지 않게 고정폭 숫자, 롤링(live-motion.js rollTo)은 inline-block 이어야 옮겨진다 ── */
+.mo-num { display: inline-block; font-variant-numeric: tabular-nums; }
+.channel-id p { font-variant-numeric: tabular-nums; }
+
+/* ── LIVE 맥동 — 진입 시 2회만 맥동하고 멈춘다(무한 애니메이션은 시청 내내 60/120Hz WindowServer 합성을 깨운다) ── */
+.mwi-pill-live i::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--live); pointer-events: none;
+  animation: mo-live-ping 2.4s var(--ease-out) 2;
+}
+.channel-live-line .badge-live { position: relative; inset: auto; } /* 고리 기준 — 기본 .badge-live 의 top·left(썸네일 모서리용)는 걷는다 */
+:is(.mwi-live-tag, .channel-avatar .strip-live, .channel-live-line .badge-live)::after {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--live) 60%, transparent); opacity: 0;
+  animation: mo-live-halo 2.4s var(--ease-out) .6s 2;
+}
+:is(:root.mo-hidden, .mo-off) :is(.mwi-pill-live i, .mwi-live-tag, .channel-avatar .strip-live, .channel-live-line .badge-live)::after { animation-play-state: paused; }
+/* 창은 보이는데 포커스만 잃었을 때(app-away)도 — 남은 주기(최대 5.4초)를 다른 앱을 쓰는 동안 돌리지 않고, 돌아오면 멈춘 자리에서
+   잇는다(none 이면 돌아올 때 두 번을 처음부터 다시 돈다, 42차 C-0100-04). */
+:root.app-away :is(.mwi-pill-live i, .mwi-live-tag, .channel-avatar .strip-live, .channel-live-line .badge-live)::after { animation-play-state: paused; }
+
+/* ── 프로필 — 올리면 살짝 커지며 기운다(스프링으로 돌아온다) ── */
+:is(.channel-avatar, .mwi-avatar) { transition: scale .42s var(--ease-spring), rotate .42s var(--ease-spring); }
+:is(.channel-avatar, .mwi-avatar):hover { scale: 1.06; rotate: -4deg; }
+
+/* ── 태그·카테고리·통계 타일·단추 — 탄성 호버·누름 ── */
+:is(.mwi-tags > span, .mwi-pill-cat) {
+  transition: scale .32s var(--ease-spring), translate .32s var(--ease-spring), color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+}
+:is(.mwi-tags > span, .mwi-pill-cat):hover { scale: 1.06; translate: 0 -2px; }
+.mwi-tags > span:hover { color: var(--text-primary); }
+:is(.mwi-tags > span, .mwi-pill-cat):active { scale: .94; translate: 0 0; transition-duration: var(--dur-1); }
+.mwi-tile { transition: translate var(--dur-3) var(--ease-spring), box-shadow var(--dur-2) var(--ease-out); }
+.mwi-tile:hover { translate: 0 -2px; box-shadow: inset 0 0 0 1px var(--border), 0 10px 22px -16px rgba(0, 0, 0, .45); }
+.mwi-tile-icon { transition: scale .42s var(--ease-spring), rotate .42s var(--ease-spring); }
+.mwi-tile:hover .mwi-tile-icon { scale: 1.12; rotate: -8deg; }
+.channel-actions .icon-btn.round {
+  transition-property: background, color, border-color, box-shadow, opacity, scale, translate;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), .32s, .32s;
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring), var(--ease-spring);
+}
+.channel-actions .icon-btn.round:hover:not(:active) { translate: 0 -2px; }
+.channel-actions .btn:hover:not(:disabled):not(:active) { translate: 0 -2px; }
+.channel-actions .fav.mo-pop svg { animation: mo-star-pop .55s var(--ease-spring); }
+
+/* ── 카드 기울기·빛 번짐 — 썸네일만 마우스 쪽으로 기울고, 미리 그린 빛 층이 마우스를 따라 옮겨진다 ── */
+:is(.page-channel, .mwi-body) .card.media-card > .thumb { transition: box-shadow var(--dur-3) var(--ease-out), transform .55s var(--ease-spring); }
+:is(.page-channel, .mwi-body) .card.media-card > .thumb.mo-tilting, .thumb.mo-tilting { transform: perspective(700px) rotateX(var(--mo-rx, 0deg)) rotateY(var(--mo-ry, 0deg)); transition-duration: var(--dur-3), .14s; transition-timing-function: var(--ease-out), var(--ease-out); }
+.mo-glare {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .26), rgba(255, 255, 255, .08) 32%, transparent 58%);
+  translate: calc((var(--mo-gx, .5) - .5) * 100%) calc((var(--mo-gy, .5) - .5) * 100%);
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+.mo-tilting > .mo-glare { opacity: 1; }
+:root[data-theme="light"] .mo-glare { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .1) 32%, transparent 58%); }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] .mo-glare { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .1) 32%, transparent 58%); } }
+/* 호버 미리보기가 재생 중이면 기울기·빛 번짐을 멈춘다 — 움직이는 영상 위에 흰 빛이 겹쳐 보였다(감사 UX-L02) */
+.thumb.preview-on.mo-tilting, :is(.page-channel, .mwi-body) .card.media-card > .thumb.preview-on.mo-tilting { transform: none; } /* [55차 D] 채널 카드 규칙(명시도 높음)에 밀려 미리보기 영상이 기운 채 돌았다 */
+.preview-on > .mo-glare { display: none; }
+
+/* ── 배너 패럴랙스 — 흐린 배경은 마우스 반대쪽으로(--mo-px/py, live-motion.js), 스크롤하면 내용보다 느리게 내려간다 ── */
+.channel-hero-bg { transform: scale(1.4) translate(var(--mo-px, 0px), var(--mo-py, 0px)); transition: transform .9s var(--ease-out); }
+@supports (animation-timeline: scroll()) {
+  /* 채널 화면은 .page 가 스크롤한다 — 배너(.channel-hero)가 overflow:hidden 이라 nearest 로는 그 칸을 잡아 이름을 단다 */
+  .page-channel { scroll-timeline: --mo-channel-y block; }
+  .channel-hero-bg img { animation: mo-hero-parallax linear both; animation-timeline: --mo-channel-y; animation-range: 0 320px; }
+  @keyframes mo-hero-parallax { to { translate: 0 34px; scale: 1.08; } }
+}
+
+/* ── 움직임 줄이기 — 등장·맥동·패럴랙스·기울기·호버 크기 변화를 모두 끈다(색 변화만 남는다) ── */
+@media (prefers-reduced-motion: reduce) {
+  .mo-enter *, :is(.channel-hero, .mwi-hero).mo-enter ~ *, .channel-tab-body > *, .channel-tab-body .grid > .card, .mwi-tiles > *, .mwi-card, .mwi-grid > .card, .mwi-tags > span,
+  :is(.mwi-pill-live i, .mwi-live-tag, .channel-avatar .strip-live, .channel-live-line .badge-live)::after, .channel-hero-bg img, .channel-actions .fav svg { animation: none !important; }
+  :is(.channel-avatar, .mwi-avatar, .mwi-tags > span, .mwi-pill-cat, .mwi-tile, .mwi-tile-icon, .channel-actions .icon-btn.round, .channel-actions .btn):is(:hover, :active),
+  :is(.mwi-tile:hover .mwi-tile-icon) { scale: none !important; translate: none !important; rotate: none !important; }
+  .channel-hero-bg { transform: scale(1.4) !important; }
+  .thumb.mo-tilting { transform: none !important; }
+  .mo-glare { display: none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.mo-enter *, :is(.channel-hero, .mwi-hero).mo-enter ~ *, .channel-tab-body > *, .channel-tab-body .grid > .card, .mwi-tiles > *, .mwi-card, .mwi-grid > .card, .mwi-tags > span,
+  .channel-hero-bg img, .channel-actions .fav svg),
+:root[data-motion="reduced"] :is(.mwi-pill-live i, .mwi-live-tag, .channel-avatar .strip-live, .channel-live-line .badge-live)::after { animation: none !important; }
+:root[data-motion="reduced"] :is(.channel-avatar, .mwi-avatar, .mwi-tags > span, .mwi-pill-cat, .mwi-tile, .mwi-tile-icon, .channel-actions .icon-btn.round, .channel-actions .btn):is(:hover, :active),
+:root[data-motion="reduced"] .mwi-tile:hover .mwi-tile-icon { scale: none !important; translate: none !important; rotate: none !important; }
+:root[data-motion="reduced"] .channel-hero-bg { transform: scale(1.4) !important; }
+:root[data-motion="reduced"] .thumb.mo-tilting { transform: none !important; }
+:root[data-motion="reduced"] .mo-glare { display: none; }
+}
+
+/* ══ 채널 추가 단추(.ch-add) — 빛을 받는 키 (2026-11-14) ═══════════════════════════════
+   대상: 멀티라이브 머리줄 .ml-add(라이브 단독 보기 포함)·빈 화면 큰 단추·멀티채팅 "+ 채널"·"+ 채널 추가"(.btn.primary.ch-add),
+         포커스 배치 서브 줄 끝 칸(.ml-focus-add.ch-add). 다른 .btn.primary 는 그대로다.
+   예전 호버는 단추 뒤로 브랜드색이 22px 번졌다 — 위 "버튼 모션"의 .btn.primary 글로우가 .ml-add 의 고리를 같은 우선순위로 덮었다
+   (사용자 요청 2026-11-14: 번짐 대신 요즘 방식의 호버). 이제 단추 밖에는 아무것도 그리지 않고 빛이 단추 "안"에 맺힌다:
+   - 쉼: 브랜드색 면 + 위 모서리 1px 빛 + 아래 1px 턱(키 옆면) + 단추 아래 3px 안에서 끝나는 접촉 그림자 — 머리줄의 "눌리는 단추"
+     (2026-11-12)를 모든 채널 추가 단추로 넓혔다. 빈 화면·멀티채팅 단추의 0 6px 18px 쉼 글로우도 이것으로 바뀐다.
+   - 호버·키보드 초점: 면 위쪽이 밝아지고 테두리 바로 안쪽 1px 에 빛이 맺힌다(::before 한 겹을 opacity 로). 턱은 2px 로.
+     잠깐 머물면 대각선 광택이 한 번 지나간다(::after transform 전환). 90ms 지연 — 커서가 머리줄을 스쳐 지나가면 시작 전에 빠져 지나가지 않고,
+     도중에 떠나면 띠가 멈춘 채 옅어진다. .18s 안에 다시 들어오면 띠가 멈춘 자리에서 서서히 밝아지며 이어 가고(이미 다 지나간 뒤였다면
+     다시 지나가지 않는다), 그 뒤에 들어오거나 같은 단추로 서랍을 닫아 열림이 풀리면 처음부터 한 번 더 지나간다. 서랍이 열리는 순간
+     띠는 바로 꺼진다(어두운 열린 칩 위에 흰 띠가 남지 않게). 터치로 탭하면 :hover 가 남아 빛이 켜진 채로 있고, 다시 탭해 닫을 때
+     광택이 한 번 지나간다 — 모션 줄이기에서는 없다.
+     단추는 제자리다(떠오름 없음). 예전의 1px 떠오름은 main 과 같은 느낌이라 빼고, 빛과 턱으로 "올라온 키" 를 보인다.
+   - 누름: 바로 가라앉아(.96·턱 없음·안쪽 그림자) 손을 떼면 --ease-spring 으로 돌아온다.
+   - 열림(aria-expanded — 추가 서랍이 열림, 누르면 닫힘): 눌려 잠긴 옅은 브랜드색 칩, + 가 × 로 돈다. 광택 없음.
+   - 가득 참(aria-disabled): 점선·흐린 글자, 호버·누름에 아무 변화 없음.
+   움직이는 것은 가상 요소의 opacity·transform 과 눌림 scale·× rotate 뿐(합성 단계). 그림자·색은 상태가 바뀔 때 한 번 다시 칠할 뿐
+   전환 목록에 없다. 크기·여백·위치가 그대로라 레이아웃을 부르지 않는다. JS 없음.
+   모양은 --ch-* 값으로 받는다 — 열림·가득 참·누름은 값만 바꾸고 칠하는 규칙은 하나다.
+   특이도: 글자 단추는 .btn.primary.ch-add(0,3,0)와 상태(0,4,0 이상)라 app.css 의 .btn:hover·.btn.primary·.btn.primary:hover·.btn:active 를
+   파일 순서와 상관없이 이긴다. 더 센 motion.css "버튼 모션"의 호버·누름 규칙(0,5,0)은 거기서 :where(:not(.ch-add)) 로 뺐다. */
+.ch-add {
+  /* Air — 기본 단추와 같은 윗선과 호버용 음영 */
+  --ch-hi: rgba(255, 255, 255, .08);     /* 위 모서리 1px */
+  --ch-lit: rgba(36, 40, 48, .10);    /* 호버 윗빛 */
+  --ch-rim: rgba(36, 40, 48, .12);    /* 호버 — 테두리 바로 안쪽 1px 빛 */
+  --ch-sheen: rgba(255, 255, 255, .06);  /* 지나가는 광택 */
+  /* 단색 면 — 누름 색은 글자색과 분리해 흰 글자 대비도 유지한다. */
+  --ch-edge: transparent;
+  --ch-lip: transparent;
+  --ch-drop: transparent;
+  --ch-press: color-mix(in srgb, var(--primary) 88%, #15181c);
+  /* 열림 칩 — 글자를 본문색 쪽으로 섞어 라이트 대비를 5:1 넘게. --primary-text 만이면 4.6 경계이고, 열림+호버의 윗물들임이나
+     멀티채팅 빈 화면에서 서랍 그림자가 겹치면 4.4 까지 내려갔다(85% 섞음도 4.42). 70% 면 그 장면에서도 5.4 이상 */
+  --ch-open-fg: color-mix(in srgb, var(--primary-text) 70%, var(--text-primary));
+  --ch-open-edge: color-mix(in srgb, var(--primary) 45%, transparent);
+  --ch-open-edge-hi: color-mix(in srgb, var(--primary) 70%, transparent);
+  --ch-tile-edge: color-mix(in srgb, var(--primary) 55%, transparent);   /* 끝 칸 호버 테두리 */
+}
+/* color-mix 이전 엔진(Safari 16.0·16.1 — 최소 사양 macOS 13.0 의 WKWebView) — var() 를 품은 color-mix 는 계산 시점에 무효가 되어
+   currentColor(글자색)로 떨어진다. 그래서 섞은 값은 모두 위 변수로만 쓰고 여기서 반투명 검정·기존 토큰으로 바꾼다.
+   열림 글자는 브랜드색(--primary-text)이면 라이트 열림+호버에서 4.3~4.4 라 본문색으로. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .ch-add {
+    --ch-edge: transparent; --ch-lip: transparent; --ch-drop: transparent; --ch-press: var(--primary);
+    --ch-open-fg: var(--text-primary); --ch-open-edge: var(--primary-ring); --ch-open-edge-hi: var(--primary); --ch-tile-edge: var(--primary-ring);
+  }
+}
+
+/* ── 글자 단추(.btn.primary.ch-add) ── */
+.btn.primary.ch-add {
+  --ch-bg: var(--primary); --ch-fg: var(--on-primary); --ch-border: var(--ch-edge);
+  --ch-shadow: inset 0 1px 0 var(--ch-hi), 0 1px 0 var(--ch-lip), 0 1px 2px var(--ch-drop);
+  --ch-lit-end: 60%;
+  position: relative; isolation: isolate; overflow: hidden;   /* 빛·광택을 둥근 모서리 안에 가둔다 — 바깥 턱·초점 테두리는 잘리지 않는다 */
+  background: var(--ch-bg); color: var(--ch-fg); border: 1px solid var(--ch-border); box-shadow: var(--ch-shadow); filter: none;
+  transition: scale .34s var(--ease-spring);
+}
+/* app.css .btn.primary:hover 의 밝기 필터·.btn:active 의 scale(.98) — 면은 브랜드색 그대로, 눌림은 아래 scale 하나로 */
+.btn.primary.ch-add:is(:hover, :focus-visible, :active) { filter: none; transform: none; }
+.btn.primary.ch-add::before, .btn.primary.ch-add::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }   /* 면 위·글자 아래 */
+.btn.primary.ch-add::before {   /* 윗빛 + 테두리 안쪽 빛 — 한 겹이라 opacity 하나로 들고 난다 */
+  inset: 0; border-radius: inherit;
+  background: linear-gradient(to bottom, var(--ch-lit), transparent var(--ch-lit-end));
+  box-shadow: inset 0 0 0 1px var(--ch-rim);
+  opacity: 0; transition: opacity var(--dur-2) var(--ease-out);
+}
+/* 광택 띠 — 쉴 때는 단추 왼쪽 바깥(잘려 안 보임)에 있다. 키프레임이 아니라 전환이다: 지나가는 도중 커서가 떠나면 띠가 그 자리에
+   멈춘 채 윗빛과 같은 .18s 에 옅어지고, 다 꺼진 뒤(지연 .18s) 안 보이게 제자리로 돌아간다(키프레임이면 한 프레임에 뚝 사라졌다). */
+.btn.primary.ch-add::after {
+  top: 0; bottom: 0; left: 0; width: 55%;
+  background: linear-gradient(105deg, transparent 20%, var(--ch-sheen) 50%, transparent 80%);
+  transform: translateX(-102%); opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out), transform 0s linear var(--dur-2);
+}
+.btn.primary.ch-add svg { transition: rotate .34s var(--ease-spring); }
+
+/* 호버·키보드 초점 — 같은 "켜진" 모양. 초점에는 2px 띄운 진한 테두리를 더한다(라이트에서도 3:1 넘는 --primary-text) */
+.btn.primary.ch-add:is(:hover, :focus-visible):not([aria-disabled="true"], [aria-expanded="true"]) {
+  --ch-shadow: inset 0 1px 0 var(--ch-hi), 0 2px 0 var(--ch-lip), 0 2px 2px -1px var(--ch-drop);
+}
+.btn.primary.ch-add:is(:hover, :focus-visible):not([aria-disabled="true"])::before { opacity: 1; }
+/* 90ms 지연 — 커서가 머리줄을 스쳐 지나가면(90ms 미만) 시작 전에 규칙이 빠져 지나가지 않는다. 띠의 opacity 도 같은 90ms 뒤
+   .18s 에 걸쳐 켠다: 처음에는 띠가 아직 왼쪽 밖이라 차이가 없고, 옅어지던 띠에 다시 들어오면 한 프레임에 튀지 않고 서서히 밝아진다. */
+.btn.primary.ch-add:is(:hover, :focus-visible):not([aria-disabled="true"], [aria-expanded="true"])::after {
+  opacity: 1; transform: translateX(190%);
+  transition: transform .65s var(--ease-in-out) 90ms, opacity var(--dur-2) linear 90ms;
+}
+.btn.primary.ch-add[aria-expanded="true"]::after { transition: none; }   /* 광택 도중 눌러 열면 띠를 바로 끈다 */
+.btn.primary.ch-add:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+
+/* 누름 — 들어갈 때는 짧게, 나올 때는 위 기본 전환(스프링). 열린 칩은 칩 모양 그대로 눌리기만 한다 */
+.btn.primary.ch-add:active:not([aria-disabled="true"]) { scale: .96; transition-duration: var(--dur-1); transition-timing-function: var(--ease-out); }
+.btn.primary.ch-add:active:not([aria-disabled="true"], [aria-expanded="true"]) { --ch-bg: var(--ch-press); --ch-shadow: inset 0 1px 2px var(--ch-drop); }
+
+/* 열림 — 서랍이 열려 있는 동안 눌려 잠긴 키. 호버하면 테두리가 진해지고 위쪽이 한 겹 더 물든다(45% 에서 다 옅어진다 —
+   글자 윗부분에 살짝 닿으므로 글자색 --ch-open-fg 를 그만큼 진하게 잡았다) */
+.btn.primary.ch-add[aria-expanded="true"] {
+  --ch-bg: var(--primary-dim); --ch-fg: var(--ch-open-fg); --ch-border: var(--ch-open-edge); --ch-shadow: inset 0 1px 2px var(--ch-drop);
+  --ch-lit: rgba(36, 40, 48, .10); --ch-lit-end: 45%; --ch-rim: rgba(36, 40, 48, .12);
+}
+.btn.primary.ch-add[aria-expanded="true"]:not([aria-disabled="true"]):is(:hover, :focus-visible) { --ch-border: var(--ch-open-edge-hi); }
+.btn.primary.ch-add[aria-expanded="true"] svg { rotate: 45deg; }
+
+/* 가득 참 — 탭 순서에 남지만(누르면 안내) 호버·누름에 반응하지 않는다. 서랍이 열려 있으면 × 로 닫을 수 있다.
+   opacity 1 — 점선·흐린 글자가 이미 "못 누름" 이라, 빈 화면 단추에 multilive.css 의 .ml-empty .btn[aria-disabled] opacity .55 가
+   겹치면 글자 대비가 2.2~2.7 까지 떨어졌다(이제 머리줄과 같은 수준 — 다크 약 6.2, 라이트 약 5.4). */
+.btn.primary.ch-add[aria-disabled="true"] {
+  --ch-bg: transparent; --ch-fg: var(--text-tertiary); --ch-border: var(--border); --ch-shadow: none;
+  border-style: dashed; cursor: not-allowed; translate: none; scale: none; transform: none; opacity: 1;
+}
+.btn.primary.ch-add[aria-disabled="true"]::before, .btn.primary.ch-add[aria-disabled="true"]::after { content: none; }
+.btn.primary.ch-add[aria-disabled="true"][aria-expanded="true"] { --ch-fg: var(--text-secondary); cursor: pointer; }
+
+/* ── 포커스 서브 줄 끝 칸(.ml-focus-add.ch-add) — 넓은 점선 칸은 옅게 물들고, 가운데 + 가 같은 빛을 받는 작은 키가 된다.
+   키의 빛·테두리 빛은 배경 그림으로 그린다 — svg 의 box-shadow 를 바꾸면 Chromium 이 넘침 영역을 다시 재느라 레이아웃이 돈다. ── */
+.ml-focus-add.ch-add {
+  position: relative; isolation: isolate;
+  transition: color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.ml-focus-add.ch-add::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--primary-dim); opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
+.ml-focus-add.ch-add svg {
+  transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), rotate .34s var(--ease-spring), scale .34s var(--ease-spring);
+}
+.ml-focus-add.ch-add:is(:hover, :focus-visible):not([aria-disabled="true"])::before { opacity: 1; }
+/* 글자는 --primary-text 대신 본문색 — 라이트 물든 칸 위 --primary-text 는 4.4 였다. 브랜드색은 + 키와 테두리가 맡는다 */
+.ml-focus-add.ch-add:is(:hover, :focus-visible):not([aria-disabled="true"], [aria-expanded="true"]) { color: var(--text-primary); border-color: var(--ch-tile-edge); }
+.ml-focus-add.ch-add:is(:hover, :focus-visible):not([aria-disabled="true"], [aria-expanded="true"]) svg {
+  background: radial-gradient(closest-side, transparent calc(100% - 1.5px), var(--ch-rim) calc(100% - 1px)), linear-gradient(to bottom, var(--ch-lit), transparent 60%), var(--primary);
+  color: var(--on-primary);
+}
+.ml-focus-add.ch-add:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; box-shadow: none; }
+.ml-focus-add.ch-add:active { scale: none; }   /* 넓은 칸은 그대로 — 키만 눌린다 */
+.ml-focus-add.ch-add:active:not([aria-disabled="true"]) svg { scale: .9; transition-duration: var(--dur-1); transition-timing-function: var(--ease-out); }
+.ml-focus-add.ch-add:active:not([aria-disabled="true"], [aria-expanded="true"]) svg { background: var(--ch-press); color: var(--on-primary); }
+/* 열림 — 머리줄 단추와 같이 이 칸도 "누르면 닫힘" 이다. 실선 테두리 + 잠긴 키(×). 큰 칸이라 물들이는 것은 호버 때만 */
+.ml-focus-add.ch-add[aria-expanded="true"]:not([aria-disabled="true"]) { color: var(--ch-open-fg); border-style: solid; border-color: var(--ch-open-edge); }
+.ml-focus-add.ch-add[aria-expanded="true"]:not([aria-disabled="true"]):is(:hover, :focus-visible) { border-color: var(--ch-open-edge-hi); }
+.ml-focus-add.ch-add[aria-expanded="true"]:not([aria-disabled="true"]) svg { background: var(--primary-dim); color: var(--primary-text); }
+.ml-focus-add.ch-add[aria-expanded="true"] svg { rotate: 45deg; }
+.ml-focus-add.ch-add[aria-disabled="true"][aria-expanded="true"] { cursor: pointer; }
+
+/* ── 모션 줄이기(시스템·앱 설정 둘 다) — 눌림·광택·회전 동작을 없애고 색·빛 상태만 바로 바뀐다(떠오름은 처음부터 없다).
+   전역 규칙은 시간을 0.01ms 로 줄일 뿐이라 광택이 한 프레임 번쩍일 수 있어 따로 끈다. 안쪽 글자·아이콘도 끈다 — 기본
+   transition-property 가 all 이라 0.01ms 색 전환이 생기고, WebKit 은 안쪽 요소의 빈 ::before/::after 에도 만든다.
+   남는 정적 표시: 윗빛·테두리 안쪽 빛·2px 턱(호버·초점), 칩(열림). 열림의 × 는 상태라 남는다(돌지 않고 바로). ── */
+@media (prefers-reduced-motion: reduce) {
+  .ch-add, .ch-add::before, .ch-add::after, .ch-add *, .ch-add *::before, .ch-add *::after { transition: none !important; animation: none !important; }
+  .ch-add, .ch-add svg { scale: none !important; }
+  .btn.primary.ch-add::after { content: none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .ch-add, :root[data-motion="reduced"] .ch-add::before, :root[data-motion="reduced"] .ch-add::after,
+:root[data-motion="reduced"] .ch-add *, :root[data-motion="reduced"] .ch-add *::before, :root[data-motion="reduced"] .ch-add *::after { transition: none !important; animation: none !important; }
+:root[data-motion="reduced"] .ch-add, :root[data-motion="reduced"] .ch-add svg { scale: none !important; }
+:root[data-motion="reduced"] .btn.primary.ch-add::after { content: none; }
+}
+
+/* ── 고대비(Windows 고대비 테마 — WebView2 forced-colors) — 흰빛·광택은 시스템 색을 따르지 않으니 끄고,
+   호버·초점은 시스템 강조색 테두리로 남긴다(초점은 그 위에 outline). 끝 칸의 + 키는 svg 라 UA 기본(preserve-parent-color)으로는
+   브랜드색 면·흰빛 그림이 그대로 칠해진다 — 강제 색을 따르게 하고, 호버·초점 때 키를 시스템 강조색으로 채운다. ── */
+@media (forced-colors: active) {
+  .ch-add::before, .ch-add::after { display: none; }
+  .btn.primary.ch-add:not([aria-disabled="true"]):is(:hover, :focus-visible),
+  .ml-focus-add.ch-add:not([aria-disabled="true"]):is(:hover, :focus-visible) { border-color: Highlight; border-style: solid; }
+  /* 바탕·글자색 전환은 뺀다 — 보간 중간값은 시스템 색이 아니라 강제 색으로 칠해져, Highlight 바탕 위에 흰 + 가 .18s 남았다 */
+  .ml-focus-add.ch-add svg { forced-color-adjust: auto; transition: rotate .34s var(--ease-spring), scale .34s var(--ease-spring); }
+  .ml-focus-add.ch-add:not([aria-disabled="true"], [aria-expanded="true"]):is(:hover, :focus-visible) svg { background: Highlight; color: HighlightText; }
+}
+
+/* ── 방송&클립 탭 전환 — 들어오는 패널은 고른 쪽에서 미끄러져 들어오고, 나가는 패널은 반대쪽으로 비켜나며 흐려진다(교차) ──
+   --pop-dir: 1(오른쪽 탭으로) · -1(왼쪽으로). pages.js PopularPage.syncTabs 가 .entering·.leaving 을 잠깐 단다.
+   transform 계열(translate)·opacity 만. 모션 줄이기면 JS 가 클래스를 달지 않고 바로 바꾼다(전역 규칙도 시간을 0 으로). */
+.pop-panel.entering { animation: pop-panel-in .34s var(--ease-emph) backwards; }
+.pop-panel.leaving { animation: pop-panel-out .2s var(--ease-in) both; pointer-events: none; }
+/* [55차 D] 떠나는 패널의 로딩 표시는 멈춘다 — 투명해진 뒤 숨김(340ms)까지 스켈레톤 수십 개·로더가 계속 돌았다 */
+.pop-panel.leaving :is(.sk, .spinner), .pop-panel.leaving .spinner::before, .pop-panel.leaving .spinner::after { animation-play-state: paused; }
+@keyframes pop-panel-in { from { opacity: 0; translate: calc(var(--pop-dir, 1) * 28px) 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes pop-panel-out { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: calc(var(--pop-dir, 1) * -18px) 0; } }
+/* 탭 아이콘 — 고르면 톡 */
+.pop-tabs .seg.active .pop-tab-icon svg { animation: mo-pop .36s var(--ease-spring) backwards; }
+/* 클립 카드 — 세로 썸네일이 살짝 더 떠오르고 그림자가 깊어진다(누르면 기본 .card:active 로 눌림) */
+.media-card.clip .thumb { transition: translate var(--dur-3) var(--ease-emph); } /* [69차] 인기 클립만이 아니라 모든 클립 카드 */ /* [55차 D] 그림자 보간은 뺀다 — 이동과 함께 카드마다 그림자를 다시 칠했다 */
+.media-card.clip:not(.is-current):hover .thumb { translate: 0 -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-panel.entering, .pop-panel.leaving, .pop-tabs .seg.active .pop-tab-icon svg { animation: none !important; }
+  .media-card.clip:hover .thumb { translate: none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.pop-panel.entering, .pop-panel.leaving, .pop-tabs .seg.active .pop-tab-icon svg) { animation: none !important; }
+:root[data-motion="reduced"] .media-card.clip:hover .thumb { translate: none; }
+}

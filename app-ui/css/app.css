@@ -1,0 +1,286 @@
+/* app.css 와 뒤따르는 app-*.css 14개는 원래 한 파일(약 5000줄)이었다 — 2026-12-09 역할별로 나눴다. 순서가 곧 캐스케이드라
+   index.html·menubar.html 이 이 순서대로 읽는다: app.css → app-shell.css → app-home.css → app-refresh.css → app-viewer.css → app-library.css → app-chat.css → app-explore.css → app-chat-extras.css → app-features.css → app-overlay.css → app-platform.css → app-donations.css → app-support-hub.css → app-live-chat.css.
+   원문을 읽는 화면 검사는 tools/ui-regression/js-source.mjs 의 readCssSource('app.css') 로 모두 이어 읽는다. */
+
+/* 글꼴: 운영체제 글꼴(macOS SF Pro·Apple SD Gothic Neo, Windows Segoe UI·맑은 고딕).
+   예전에 넣었던 Pretendard 가변 웹폰트(2 MB)는 화면 글씨 그림 캐시로 GPU 프로세스 메모리를 약 43 MB 더 썼다. */
+
+/* CView — 원본 Swift DesignTokens(Sources/CViewCore/DesignSystem)를 바탕으로 한 토큰 체계. */
+/* ── 디자인 토큰 ──────────────────────────────
+   색은 모두 토큰으로만 쓴다. 다크가 기본이고, [data-theme="light"] 와 시스템(라이트)에서 라이트 값으로
+   바뀐다. data-theme 은 index.html 의 첫 스크립트가 첫 페인트 전에 정한다(dark | light | system). */
+:root {
+  color-scheme: dark;
+  /* 브랜드 */
+  --primary: #00ffa3;            /* chzzkGreen — 채움색 */
+  --primary-text: #00ffa3;       /* 글자·아이콘으로 쓰는 브랜드색 */
+  --primary-dim: #123f2d;
+  --primary-ring: #00c27f;
+  --primary-glow: transparent;
+  --on-primary: #03140d;
+  --accent-cyan: #00c2ff;
+  --brand-gradient: var(--primary);
+
+  /* 면 */
+  --background: #141517;
+  --deck: #18191b;
+  --sidebar: #141517;
+  --surface-base: #1f2123;
+  --surface-elevated: #282a2c;
+  --surface-overlay: #333538;
+  --surface-popover: #27292c;
+  --video-stage: #000000;
+  --glass: rgba(24, 25, 27, .96);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --hover: rgba(255, 255, 255, 0.055);
+  --active: rgba(255, 255, 255, 0.09);
+
+  /* 글자·선 */
+  --text-primary: #f2f3f5;
+  --text-secondary: #cbcdd1;
+  --text-tertiary: #b5b7bb;
+  --border: #434649;
+  --border-subtle: #313336;
+  /* 글자 색을 못 물려받는 바탕 그림용 아이콘(찾기 칸·선택 상자) — 찾기는 --text-tertiary, 화살표는 --text-secondary 와 같은 색 */
+  --glyph-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5b7bb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+  --glyph-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbcdd1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+
+  /* 상태 */
+  --live: #ff5263;
+  --live-text: #ff96a3;
+  --live-badge: #ce2440;
+  --donation: #ffcc33;
+  --fever: #ff9a2e;              /* 피버타임 불꽃·게이지·옅은 바탕(글자색으로 쓰지 않는다) */
+  --donation-bg: rgba(255, 204, 51, 0.1);
+  --donation-border: rgba(255, 204, 51, 0.35);
+  --subscription: #b98cff;
+  --subscription-bg: rgba(185, 140, 255, 0.12);
+  /* 위험 글자·아이콘 — 글자가 놓이는 면(메뉴·겹친 면·호버 바탕·빨강 12% 호버) 모두 4.5:1 이상.
+     예전 #ff5a4f 는 말풍선 '채팅 숨기기(차단)' 호버 4.06·멀티라이브 '모두 닫기' 호버 4.13·'언팔로우'(겹친 면) 4.47 이었다. */
+  --error: #ff7f7f;
+  --error-on-media: #ff7066;    /* 늘 검은 영상 무대 위 위험 글자(플레이어 오류) — 두 테마 같은 값, 검정과 7.8:1 */
+  /* 늘 어두운 영상·무대 위 강조(초점 고리·켜짐·영상 위 채팅의 --primary-text) — 두 테마 같은 밝은 초록(치지직 색). 라이트 --primary-text(#006e49)는
+     어두운 장면 위에서 묻혀, 그런 자리마다 리터럴 #00ffa3 로 다시 정했었다(1.0 화면 구조 개편에서 토큰으로 모음). */
+  --media-accent: #00ffa3;
+  --media-accent-dim: rgba(0, 255, 163, .18);
+  --on-media-accent: #03140d;   /* --media-accent 로 채운 단추의 글자 */
+  --warning: #ffaa00;
+  --on-warning: #1f1500;        /* --warning 바탕 위 글자(오프라인 띠) — 흰 글자는 1.9:1 이었다 */
+  --danger-fill: #c42b1c;       /* 흰 글자를 얹는 위험 동작 바탕(삭제 단추 호버·창 닫기) — 5.7:1. 다크 --error(#ff7066) 위 흰 글자는 2.7:1 */
+  --on-danger: #ffffff;
+  --accent-yellow: #f5b400;     /* 즐겨찾기 별·고정 핀 — 예전엔 정의 없이 var(--accent-yellow, #f5b400) 로만 썼다 */
+  --warning-bg: rgba(255, 170, 0, 0.08);
+  --warning-border: rgba(255, 170, 0, 0.22);
+  --accent-blue: #5ba3ff;
+  --accent-purple: #bf5fff;
+  --banner-from: #123f2d;
+  --banner-to: #1f2123;
+
+  /* 엘리베이션 */
+  --shadow-sm: 0 0 0 transparent;
+  --shadow-md: 0 6px 20px rgba(6, 7, 10, .22);
+  --shadow-lg: 0 16px 48px rgba(6, 7, 10, .38);
+  /* 초점 고리 — 테두리(outline)를 못 쓰는 곳의 box-shadow 판. 다른 초점 테두리와 같은 2px 단색 --primary-text 라 다크·라이트 모두
+     뒤 바탕과 3:1 을 넘는다(예전 3px 반투명 --primary-ring 은 라이트에서 1.4~1.5:1 이었다). */
+  --focus-ring: 0 0 0 2px var(--primary-text);
+  /* 페이지 바탕의 초점 테두리색 — 여기(:root)서 값을 굳힌다. 히어로처럼 스스로 --primary-text 를 밝은 초록으로 바꾸는 요소도
+     테두리는 제 바깥 페이지 바탕에 그리니 이 값을 쓴다(라이트에서 밝은 초록은 1.1~1.3:1 이었다). */
+  --focus-page: var(--primary-text);
+
+  --sp-xs: 4px;
+  --sp-sm: 8px;
+  --sp-md: 12px;
+  --sp-lg: 16px;
+  --sp-xl: 24px;
+  --sp-xxl: 32px;
+  /* 반경 — 3px 이하(막대·화살표 같은 미세 반경)만 리터럴로 둔다 */
+  --radius-xxs: 4px;             /* 배지·작은 태그 */
+  --radius-xs: 6px;              /* 작은 버튼·썸네일 모서리 */
+  --radius-sm: 8px;
+  --radius-ms: 10px;             /* 버튼·입력·칩 */
+  --radius-md: 12px;
+  --radius-ml: 14px;             /* 인사이트 섹션·말풍선 */
+  --radius-lg: 16px;             /* 카드 */
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* 컨트롤 높이 — 기본 컨트롤은 줄 높이로 맞춘다(min-height 를 쓰면 일부러 작게 만든 툴바 변형까지 커진다).
+     sm: 칩·선택 상자 · md: 버튼·세그먼트·검색칸·둥근 아이콘 버튼 · lg: 큰 버튼·큰 검색 필드 */
+  --control-sm: 32px;
+  --control-md: 36px;
+  --control-lg: 40px;
+
+  /* 글자 크기 — 92px 같은 장식용 숫자·이모지만 리터럴로 둔다 */
+  --fs-hero: 34px;               /* 홈 히어로 제목 최대(clamp) */
+  --fs-display: 30px;            /* 홈 인사말 */
+  --fs-title: 26px;
+  --fs-page: 24px;               /* 화면 머리 제목(.ph) */
+  --fs-stat: 22px;               /* 큰 숫자(KPI·개수) */
+  --fs-headline: 20px;
+  --fs-subhead: 16px;
+  --fs-callout: 15px;
+  --fs-body: 14px;
+  /* 운영체제 글꼴. -apple-system 이 라틴은 SF Pro, 한글은 Apple SD Gothic Neo 로 고른다 */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --fs-caption: 13px;
+  --fs-footnote: 12px;
+  --fs-tiny: 11px;
+  /* 앱 전체에 뜨는 층(z-index) — 낮은 것부터. 패인·카드 안의 작은 값(1~8)과 화면 안 층(30~70)은 그 자리에서 쓴다. */
+  --z-sheet: 80;        /* 시트 바탕(.sheet-scrim) */
+  --z-float: 100;       /* 떠 있는 안내(링크 미리보기 등) */
+  --z-popover: 120;     /* 앱 메뉴·줄 메뉴·사용자 말풍선 */
+  --z-palette: 150;     /* ⌘K 팔레트 */
+  --z-toast: 200;
+  --z-splash: 210;      /* 시작 화면(토스트보다 위) */
+  --z-overlay: 1000;    /* 멀티라이브 끌기 그림자·라이트박스 */
+  --z-ad: 9000;         /* 창 전체 프리롤 광고 */
+  --z-window: 9100;     /* Windows 창 단추 — 광고 위에서도 창을 다룬다 */
+  --z-skip: 9200;       /* 본문 바로가기 */
+  --fs-micro: 10px;
+  --fs-nano: 9px;                /* LIVE·HD 같은 대문자 배지 */
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sidebar-width: 232px;
+  --chat-width: 340px;
+}
+
+/* 라이트 — 명시 선택 */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --primary: #00d38a;
+  --on-primary: #03140d;       /* 라이트 채움(#00d38a) 위 글자 9.6:1 — 흰 글자는 2.0:1 */
+  --primary-text: #006e49;
+  --primary-dim: #e3f4e9;
+  --primary-ring: #00a36b;
+  --primary-glow: transparent;
+  --accent-cyan: #007aa8;
+  --background: #f8f9f9;
+  --deck: #ffffff;
+  --sidebar: #f8f9f9;
+  --surface-base: #ffffff;
+  --surface-elevated: #f3f4f5;
+  --surface-overlay: #ebecee;
+  --surface-popover: #ffffff;
+  --video-stage: #e8e8ea;      /* 원본 hlsjs-player 라이트 무대색 */
+  --glass: rgba(255, 255, 255, .96);
+  --scrim: rgba(15, 18, 24, 0.32);
+  --hover: rgba(79, 87, 100, .065);
+  --active: rgba(79, 87, 100, .11);
+  --text-primary: #212327;
+  --text-secondary: #54575c;
+  --text-tertiary: #606266;
+  --border: #dbdde0;
+  --border-subtle: #eaebec;
+  --glyph-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23606266' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+  --glyph-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2354575c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  --live: #ed3653;
+  --live-text: #af2039;
+  --donation: #8f6100;
+  --fever: #d65a00;              /* 흰 바탕 3.9:1 */
+  --donation-bg: rgba(255, 190, 30, 0.14);
+  --donation-border: rgba(214, 150, 0, 0.4);
+  --subscription: #7a4fd6;
+  --subscription-bg: rgba(122, 79, 214, 0.1);
+  --error: #ad242e;
+  --warning: #9a5c00;
+  --on-warning: #ffffff;        /* 라이트 --warning(#9a5c00) 위 흰 글자 5.1:1 */
+  --accent-yellow: #a87400;     /* 흰 바탕에서도 보이는 별·핀 */
+  --warning-bg: rgba(255, 170, 0, 0.1);
+  --warning-border: rgba(214, 140, 0, 0.3);
+  --accent-blue: #2860c8;
+  --accent-purple: #8e3fd6;
+  --banner-from: #e3f4e9;
+  --banner-to: #f8f9f9;
+  --shadow-sm: 0 0 0 transparent;
+  --shadow-md: 0 6px 20px rgba(23, 24, 25, .09);
+  --shadow-lg: 0 16px 48px rgba(41, 45, 52, .15);
+}
+
+/* 라이트 — 시스템 설정을 따를 때 (위 블록과 같은 값) */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --primary: #00d38a;
+    --on-primary: #03140d;       /* 라이트 채움(#00d38a) 위 글자 9.6:1 — 흰 글자는 2.0:1 */
+    --primary-text: #006e49;
+    --primary-dim: #e3f4e9;
+    --primary-ring: #00a36b;
+    --primary-glow: transparent;
+    --accent-cyan: #007aa8;
+    --background: #f8f9f9;
+    --deck: #ffffff;
+    --sidebar: #f8f9f9;
+    --surface-base: #ffffff;
+    --surface-elevated: #f3f4f5;
+    --surface-overlay: #ebecee;
+    --surface-popover: #ffffff;
+    --video-stage: #e8e8ea;
+    --glass: rgba(255, 255, 255, .96);
+    --scrim: rgba(15, 18, 24, 0.32);
+    --hover: rgba(79, 87, 100, .065);
+    --active: rgba(79, 87, 100, .11);
+    --text-primary: #212327;
+    --text-secondary: #54575c;
+    --text-tertiary: #606266;
+    --border: #dbdde0;
+    --border-subtle: #eaebec;
+    --glyph-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23606266' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+    --glyph-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2354575c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    --live: #ed3653;
+    --live-text: #af2039;
+    --donation: #8f6100;
+    --fever: #d65a00;              /* 흰 바탕 3.9:1 */
+    --donation-bg: rgba(255, 190, 30, 0.14);
+    --donation-border: rgba(214, 150, 0, 0.4);
+    --subscription: #7a4fd6;
+    --subscription-bg: rgba(122, 79, 214, 0.1);
+    --error: #ad242e;
+    --warning: #9a5c00;
+    --on-warning: #ffffff;        /* 라이트 --warning(#9a5c00) 위 흰 글자 5.1:1 */
+    --accent-yellow: #a87400;     /* 흰 바탕에서도 보이는 별·핀 */
+    --warning-bg: rgba(255, 170, 0, 0.1);
+    --warning-border: rgba(214, 140, 0, 0.3);
+    --accent-blue: #2860c8;
+    --accent-purple: #8e3fd6;
+    --banner-from: #e3f4e9;
+    --banner-to: #f8f9f9;
+    --shadow-sm: 0 0 0 transparent;
+    --shadow-md: 0 6px 20px rgba(23, 24, 25, .09);
+    --shadow-lg: 0 16px 48px rgba(41, 45, 52, .15);
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  background: var(--background);
+  color: var(--text-primary);
+  font: var(--fs-body) / 1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+/* 기본 버튼 초기화 — 어떤 버튼도 시스템 기본 모양(회색 면·볼록 테두리)으로 떨어지지 않게 */
+button { cursor: pointer; -webkit-appearance: none; appearance: none; border: 0; background: none; margin: 0; padding: 0; line-height: inherit; text-align: inherit; }
+button:disabled { cursor: default; opacity: 0.5; }
+button:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+/* 글자 입력 기본 — 클래스별 규칙이 없으면 토큰 모양을 쓴다(:where 로 구체성 0) */
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="url"], textarea) {
+  -webkit-appearance: none; appearance: none; min-width: 0;
+  background: var(--surface-base); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 10px;
+  transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out);
+}
+/* 글자 칸의 초점 표시는 테두리색 + 아래 "키보드 포커스 (DSN-06)"의 outline 하나 — 글자 칸은 클릭해도 :focus-visible 이라 늘 outline 이 선다.
+   예전엔 여기 box-shadow 고리까지 겹쳤다(반투명일 땐 옅은 번짐, 단색 2px 이 되자 outline 과 붙어 5px 띠). 설정·멀티채팅·시트 칸도 같다. */
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="url"], textarea):focus { outline: none; border-color: var(--primary-text); }
+:where(input, textarea)::placeholder { color: var(--text-tertiary); }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
+:where(input[type="range"]) { accent-color: var(--primary); }
+:where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--primary); }
+img { display: block; }
+a { color: var(--primary-text); } /* --primary(#00d38a)는 라이트 흰 바탕 2.0:1 — 글자는 글자용 브랜드색 */
+
+.app { display: flex; height: 100vh; }
+

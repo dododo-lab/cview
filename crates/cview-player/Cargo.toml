@@ -1,0 +1,38 @@
+[package]
+name = "cview-player"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cview-core = { path = "../cview-core" }
+cview-networking = { path = "../cview-networking" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+async-trait.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+futures-util.workspace = true
+hyper = { version = "1.5", features = ["server", "http1"] }
+hyper-util = { version = "0.1.10", features = ["tokio", "server", "http1"] }
+http-body-util = "0.1.2"
+http = "1.1"
+bytes = "1.7"
+percent-encoding = "2.3"
+uuid.workspace = true
+# 프록시 경로 토큰(128비트 운영체제 난수) — 워크스페이스가 이미 쓰는 판이다.
+rand.workspace = true
+aes = "0.8.4"
+cbc = { version = "0.1.2", features = ["alloc"] }
+# 재생목록 gzip 풀기(proxy/server.rs gunzip_capped) — 이미 다른 의존성이 쓰는 판이라 새 크레이트가 늘지 않는다.
+flate2 = "1.1"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full", "test-util"] }
+# HTTP/2 모의 상류(proxy/tests.rs) — reqwest 의 http2 가 이미 h2 를 쓰므로 새 크레이트가 늘지 않는다.
+hyper = { version = "1.5", features = ["server", "http2"] }

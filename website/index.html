@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141517"><title>CView — 좋아하는 방송, 나만의 시청 공간.</title>
+  <meta name="description" content="치지직 라이브와 멀티라이브, 여러 채널의 채팅을 한 앱에서. Windows와 macOS를 위한 CView 데스크톱 뷰어.">
+  <meta property="og:type" content="website"><meta property="og:title" content="CView — 좋아하는 방송, 나만의 시청 공간."><meta property="og:description" content="치지직 라이브와 멀티라이브, 여러 채널의 채팅을 한 앱에서. Windows와 macOS를 위한 CView 데스크톱 뷰어."><meta property="og:image" content="https://cv.dododo.app/assets/home-dark.png"><meta property="og:url" content="https://cv.dododo.app/">
+  <link rel="canonical" href="https://cv.dododo.app/">
+  <link rel="icon" href="/assets/cview-icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/website.css?v=20261226-1">
+  <script type="module" src="/assets/website.js?v=20261226-1"></script>
+</head>
+<body data-page="home">
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header"><div class="wrap header-inner">
+  <a class="brand" href="/" aria-label="CView 홈"><img src="/assets/cview-icon.svg" width="42" height="42" alt="">CView</a>
+  <nav class="desktop-nav" id="main-navigation" aria-label="주 메뉴"><a href="/" aria-current="page">홈</a><a href="/about.html">앱 소개</a><a href="/downloads.html#download">다운로드</a><a href="/downloads.html#updates">업데이트</a></nav>
+  <div class="header-actions"><a class="icon-link" href="https://github.com/dododo-lab/cview" aria-label="CView GitHub 소스 코드"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#github"></use></svg></a><a class="button small" href="/downloads.html#download">다운로드<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"></use></svg></a><button class="menu-button" type="button" aria-expanded="false" aria-controls="main-navigation" aria-label="메뉴 열기"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#menu"></use></svg></button></div>
+</div></header>
+<main id="main">
+  <section class="wrap hero split" aria-labelledby="headline">
+    <div class="hero-copy">
+      <p class="eyebrow"><i class="dot live"></i> 치지직 전용 네이티브 데스크톱 뷰어</p>
+      <h1 id="headline">여러 방송을 <br><em>한눈에.</em></h1>
+      <p class="lead">보고 싶은 라이브를 한 화면에 모으세요.<br>방송마다 소리를 조절하고 채팅도 함께 보세요.</p>
+      <div class="hero-actions"><a class="button" href="/downloads.html#download"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"></use></svg>CView 다운로드</a><a class="button secondary" href="#features">직접 체험하기<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#arrow"></use></svg></a></div>
+      <div class="platform-note"><span><img src="/assets/os-macos.svg" width="15" height="15" alt="">macOS Apple Silicon</span><span><img src="/assets/os-windows.svg" width="15" height="15" alt="">Windows x64 · ARM64</span></div>
+    </div>
+    <figure id="preview">
+      <div class="preview-toolbar">
+        <div class="preview-tabs" role="group" aria-label="앱 미리보기 화면 선택">
+          <button type="button" data-preview="home-dark" aria-pressed="false" aria-controls="preview-image">홈</button>
+          <button type="button" data-preview="multilive-focus" aria-pressed="true" aria-controls="preview-image">멀티라이브</button>
+          <button type="button" data-preview="home-light" aria-pressed="false" aria-controls="preview-image">라이트 모드</button>
+        </div>
+        <button class="quiet-button" type="button" data-window-toggle aria-label="macOS 창, Windows 창으로 전환"><span>macOS</span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#swap"></use></svg></button>
+      </div>
+      <div class="app-frame">
+        <div class="window-chrome" aria-hidden="true"><i></i><i></i><i></i><span>CView</span><b>─□×</b></div>
+        <img id="preview-image" src="/assets/multilive-focus.png" width="1440" height="900" alt="CView 멀티라이브 예시. 메인 방송과 보조 방송을 나누고 오른쪽에서 채팅을 확인하는 포커스 배치." fetchpriority="high">
+      </div>
+      <figcaption class="preview-caption">모의 데이터로 구성한 앱 화면 · 창 테두리는 예시입니다.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section band" id="features" aria-labelledby="feature-title">
+    <div class="wrap">
+      <div class="section-heading"><h2 id="feature-title">내 방식대로 보는 라이브</h2><p>카드에서 조작해 보는 기능 예시</p></div>
+      <div class="demo-cards">
+        <article class="demo-card" data-demo="layout">
+          <div class="demo-row">
+            <p class="demo-name"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#grid"></use></svg>멀티라이브</p>
+            <div class="segment" role="group" aria-label="방송 배치"><button type="button" data-layout="focus" aria-pressed="true">포커스</button><button type="button" data-layout="grid" aria-pressed="false">그리드</button></div>
+          </div>
+          <h3>지금 볼 방송은 더 크게</h3>
+          <p>방송을 눌러 메인을 바꾸거나 같은 크기로 나눠 보세요.</p>
+          <div class="stage" role="group" aria-label="메인 방송 선택">
+            <button type="button" aria-pressed="true"><span>달빛 산책</span></button>
+            <button type="button" aria-pressed="false"><span>노을 라디오</span></button>
+            <button type="button" aria-pressed="false"><span>새벽 여행</span></button>
+            <button type="button" aria-pressed="false"><span>밤하늘</span></button>
+          </div>
+        </article>
+        <article class="demo-card demo-chat" data-demo="chat">
+          <div class="demo-row"><p class="demo-name"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#chat"></use></svg>멀티채팅</p><button class="quiet-button" type="button" data-chat-toggle hidden>일시 정지</button></div>
+          <h3>여러 채널의 대화를 한곳에</h3>
+          <p>통합 보기로 방송을 보며 대화를 따라가세요.</p>
+          <ul class="chat-lines" aria-live="off" aria-label="통합 채팅 예시">
+            <li><b>달빛</b>오늘도 같이 봐요!</li>
+            <li><b data-channel="sunset">노을</b>방금 장면 봤어요?</li>
+            <li><b data-channel="dawn">새벽</b>와, 여기 어디예요?</li>
+            <li><b>달빛</b>다음 코스는 바닷가래요</li>
+            <li><b data-channel="sunset">노을</b>기대된다!</li>
+          </ul>
+        </article>
+        <article class="demo-card demo-palette" data-demo="commands">
+          <div>
+            <p class="demo-name"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"></use></svg>명령 팔레트</p>
+            <h3>키보드로 바로 이동</h3>
+            <p>명령 찾아보기를 누르거나, 이 카드 안에서 ⌘K 또는 Ctrl+K를 누르세요.<br>↑ ↓로 고르고 Enter로 위의 앱 화면을 바꿔 보세요.</p>
+          </div>
+          <div class="commands">
+            <button class="command-open" type="button" aria-expanded="false" aria-controls="command-options">명령 찾아보기 <kbd>⌘ K</kbd></button>
+            <div class="command-options" id="command-options" role="group" aria-label="명령" hidden><button type="button" data-command="home-dark">홈 열기</button><button type="button" data-command="multilive-focus">멀티라이브 열기</button><button type="button" data-command="home-light">라이트 모드 보기</button></div>
+            <p class="command-result" role="status"></p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <aside class="wrap release-strip" aria-label="최신 업데이트"><div><strong data-release-version>최신 CView</strong><span class="release-date" data-release-date>최신 버전을 만나보세요</span></div><a class="text-link" href="/downloads.html#updates">변경 사항 보기<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#arrow"></use></svg></a></aside>
+  <section class="wrap cta" aria-labelledby="install-title">
+    <h2 id="install-title">내 컴퓨터에 맞게 시작하세요</h2>
+    <p>macOS 13 이상 · Apple Silicon / Windows 10 이상 · x64, ARM64</p>
+    <a class="button" href="/downloads.html#download"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"></use></svg>내 설치 파일 찾기</a>
+    <p><a class="text-link" href="/about.html#multilive">멀티라이브 자세히 알아보기<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#arrow"></use></svg></a></p>
+  </section>
+</main>
+<footer class="wrap site-footer">
+  <div class="footer-top"><a class="brand" href="/" aria-label="CView 홈"><img src="/assets/cview-icon.svg" width="33" height="33" alt="">CView</a><span class="footer-tagline">방송을 즐기는 나만의 공간.</span><nav class="footer-nav" aria-label="하단 메뉴"><a href="/about.html">앱 소개</a><a href="/downloads.html#download">다운로드</a><a href="/downloads.html#history">이전 버전</a><a href="https://github.com/dododo-lab/cview">GitHub ↗</a></nav></div>
+  <div class="footer-bottom"><div><p>개발 <a href="https://dododo.app/">dododo.app</a> &nbsp;·&nbsp; 문의 <a href="mailto:do@dododo.app">do@dododo.app</a></p><p>CView는 NAVER·치지직과 관련 없는 독립적인 비공식 프로젝트입니다.</p><p>프로젝트와 앱 배포는 사전 안내 없이 중단될 수 있습니다.</p></div><p class="copyright">© 2026 CView. Made for your streams.</p></div>
+</footer><div class="toast" role="status" hidden></div>
+</body></html>

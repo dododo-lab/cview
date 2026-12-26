@@ -1,0 +1,437 @@
+/* 후원 목록 — app.css 에서 나눈 묶음(13/15). 앞 파일 다음 순서로 읽혀야 같은 캐스케이드다(index.html·menubar.html). */
+
+/* ══ 후원 목록 (donation-list.js) — 채팅 머리의 후원 단추 + 채팅 위에 펼쳐지는 목록 ═══════
+   예전엔 머리 아래에 후원 칩 띠(.chat-events)가 늘 붙어 채팅 자리를 차지했다. 이제는 단추의 배지로 새 후원을 알리고,
+   눌러야 목록이 뜬다(설정 chat.donationList 'strip' 이면 예전 띠도 보인다). 금액 색 단계는 아이콘 원이 따른다. */
+.dp-btn.has-new { color: var(--donation); }
+.dp-btn.open { color: var(--primary-text); background: var(--primary-dim); }
+.dp-badge {
+  position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-pill);
+  background: var(--donation); color: var(--surface-base); font-size: var(--fs-nano); font-weight: 800; line-height: 16px; text-align: center;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.dp-badge[hidden] { display: none; }
+/* 새 후원이 오면 단추가 두 번 톡 튄다(모션 줄이기면 배지만) */
+.dp-btn.ping svg { animation: dp-ping .46s cubic-bezier(.3, 1.6, .5, 1) 2; }
+@keyframes dp-ping { 0%, 100% { transform: none; } 45% { transform: scale(1.28) rotate(-12deg); } }
+
+.dp-panel {
+  position: absolute; z-index: 30; left: 8px; right: 8px; top: 64px; max-height: 70%; min-height: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface-popover); border: 1px solid var(--border-subtle); border-radius: var(--radius-ml); box-shadow: var(--shadow-lg);
+  color: var(--text-primary); text-shadow: none;
+}
+.dp-panel[hidden] { display: none; }
+/* [54차 B] 낮은 채팅에서 남은 높이가 120px 이 안 되면 팝오버 전체를 한 스크롤로(donation-list.js position) — 목록만 줄면 아래가 잘렸다 */
+.dp-panel.dp-tight { overflow-y: auto; overscroll-behavior: contain; }
+.dp-panel.dp-tight .dp-list { flex: none; overflow: visible; }
+.dp-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 6px 6px 12px; }
+.dp-title { flex: none; font-size: var(--fs-caption); font-weight: 700; }
+.dp-sum { flex: 1; min-width: 0; color: var(--text-secondary); font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-close { flex: none; width: 28px; height: 28px; color: var(--text-tertiary); }
+.dp-close svg { width: 14px; height: 14px; }
+.dp-panel .donation-rank { flex: none; border-bottom: 0; padding: 0 12px 8px; }
+.dp-controls { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 8px; border-bottom: 1px solid var(--border-subtle); }
+.dp-filter.chips { flex: 1 1 auto; min-width: 0; gap: 4px; margin: 0; }
+.dp-panel .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; font-size: var(--fs-footnote); line-height: 16px; }
+.dp-count { font-variant-numeric: tabular-nums; font-weight: 400; }
+.dp-sort.segmented { flex: none; padding: 2px; }
+.dp-sort .seg { padding: 2px 8px; font-size: var(--fs-footnote); }
+.dp-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.dp-list[hidden] { display: none; }
+.dp-row { margin: 0; }
+.dp-item {
+  --ev: var(--donation);
+  width: 100%; display: flex; align-items: flex-start; gap: 9px; padding: 7px 8px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.dp-item:hover:not([aria-disabled="true"]) { background: var(--hover); }   /* [69차] 사라진 항목은 호버 반응 없음 */
+.dp-item:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.dp-item.gone { cursor: default; }
+.dp-icon { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; color: var(--ev); background: color-mix(in srgb, var(--ev) 18%, transparent); }
+.dp-icon svg { width: 13px; height: 13px; }
+.dp-item:is(.ev-lv-2, .ev-lv-3, .ev-lv-4, .ev-lv-5) .dp-icon { color: var(--don-glyph, #fff); background: linear-gradient(135deg, var(--ev), var(--ev2)); }
+.dp-item.ev-lv-6 .dp-icon { color: #1a1205; background: var(--don-holo); }
+.dp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dp-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.dp-nick { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); font-weight: 700; color: var(--text-primary); }
+.dp-value { flex: none; margin-left: auto; font-size: var(--fs-caption); font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dp-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-micro); color: var(--text-tertiary); white-space: nowrap; }
+.dp-kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dp-src { min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--text-secondary); }
+.ml-chat .dp-src { color: hsl(var(--lh, 0) var(--mc-s) var(--mc-l)); }
+.dp-time { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.dp-gone { flex: none; padding: 0 5px; border-radius: var(--radius-pill); background: var(--surface-elevated); color: var(--text-secondary); }
+.dp-msg { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-footnote); line-height: 1.4; color: var(--text-secondary); }
+.dp-msg img.emoji { height: 1.5em; width: auto; vertical-align: middle; }
+.dp-extra { font-weight: 600; color: var(--text-primary); }
+.dp-empty { margin: 0; padding: 24px 16px; text-align: center; color: var(--text-tertiary); font-size: var(--fs-footnote); word-break: keep-all; }
+.dp-cap { flex: none; margin: 0; padding: 6px 12px 8px; text-align: center; color: var(--text-tertiary); font-size: var(--fs-micro); }
+.dp-empty[hidden], .dp-cap[hidden] { display: none; }
+/* 영상 위 채팅(오버레이) 안 — 채팅 글자가 밝게 고정돼 있어 패널도 어두운 면으로(라이트 테마에서 흰 면에 흰 글자가 됐다) */
+:is(.viewer.chat-mode-overlay .chat, .ml-body.chat-overlay .ml-chat) .dp-panel {
+  --surface-popover: #1d1e23; --surface-base: #15161a; --surface-elevated: #2a2c32; --background: #0f1012;
+  --border-subtle: rgba(255, 255, 255, 0.12); --hover: rgba(255, 255, 255, 0.07); --active: rgba(255, 255, 255, 0.1);
+  --primary-text: var(--media-accent);
+}
+/* 오버레이 머리의 단추·배지도 어두운 바탕용 밝은 금색(라이트 테마의 짙은 금색은 영상 위에서 묻혔다) */
+:is(.viewer.chat-mode-overlay .chat, .ml-body.chat-overlay .ml-chat) .dp-btn { --donation: #ffcc33; }
+:is(.viewer.chat-mode-overlay .chat, .ml-body.chat-overlay .ml-chat) .dp-badge { color: #1a1205; }
+/* 목록에서 고른 채팅 줄 — 잠깐 후원 색으로 비춘다. [55차 B] 멘션 줄의 등장(motion.css .chat-line.mention mo-fade, 뒤에 읽힌다)보다
+   세게 — 나를 부른 후원 줄로 옮기면 0.3초 페이드가 2.2초 강조를 덮었다 */
+.chat-line.chat-line.dp-flash { border-radius: var(--radius-xs); background: color-mix(in srgb, var(--donation) 22%, transparent); box-shadow: inset 0 0 0 2px var(--donation); animation: dp-flash 2.2s var(--ease-out) both; }
+@keyframes dp-flash { 0%, 35% { background: color-mix(in srgb, var(--donation) 22%, transparent); box-shadow: inset 0 0 0 2px var(--donation); } 100% { background: transparent; box-shadow: inset 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .dp-btn.ping svg, .chat-line.chat-line.dp-flash { animation: none; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.dp-btn.ping svg, .chat-line.dp-flash) { animation: none; }
+}
+
+/* 보관함 이어 보기·나중에 보기 카드의 빼기(✕) — 썸네일 오른쪽 위, 가리키거나 초점이 있을 때만 */
+.media-card { position: relative; }
+.media-card > .card-remove {
+  position: absolute; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; min-width: 0; padding: 0;
+  display: grid; place-items: center; font-size: var(--fs-footnote); line-height: 1;
+  background: rgba(0, 0, 0, 0.62); color: #fff; opacity: 0;
+}
+.media-card:is(:hover, :focus-within) > .card-remove, .media-card > .card-remove:focus-visible { opacity: 1; }
+@media (hover: none) { .media-card > .card-remove { opacity: 1; } }
+
+/* 통합 검색 추천어(search-suggest.js) — 검색란 바로 아래 */
+.search-field:has(> .search-suggest) { position: relative; }
+.search-suggest {
+  position: absolute; z-index: 40; left: -1px; right: -1px; top: calc(100% + 6px); padding: 4px;
+  max-height: min(360px, calc(100vh - 140px)); overflow-y: auto;
+  background: var(--surface-popover); border: 1px solid var(--border-subtle); border-radius: var(--radius-ml); box-shadow: var(--shadow-lg);
+}
+.search-suggest[hidden] { display: none; }
+.sg-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--fs-body); }
+.sg-item:hover { background: var(--hover); }
+.sg-item.active { background: var(--active); }
+.sg-text { flex: 1; min-width: 0; }
+.sg-item small { flex: none; color: var(--text-tertiary); font-size: var(--fs-caption); }
+.sg-avatar { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--surface-elevated); }
+.sg-icon { flex: none; width: 24px; text-align: center; color: var(--text-tertiary); }
+.sg-live { flex: none; padding: 0 5px; border-radius: var(--radius-xxs); background: var(--live-badge); color: #fff; font-size: var(--fs-micro); font-weight: 700; }
+
+/* 화면을 옮긴 뒤 초점을 받는 화면 제목(app.js settleFocus) — 자리 표시만 하고 고리는 그리지 않는다 */
+:is(.page-title, .home-greeting)[tabindex="-1"]:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+
+/* 검색 중에는 묶음의 이어진 줄도 이름·아바타·시각을 보인다 — 앞 줄(같은 사람의 첫 줄)이 걸러져 숨으면, 이름 없는 줄이 바로 위의
+   다른 사람 줄에 붙어 그 사람 말처럼 보였다(단일 채팅 .searching · 멀티채팅 .search-hit). */
+.chat-skin .chat-list.searching .chat-line.cont .chat-avatar,
+.chat-skin .chat-line.search-hit.cont .chat-avatar { visibility: visible; height: auto; }
+.chat-skin .chat-list.searching .chat-line.cont .msg-head,
+.chat-skin .chat-line.search-hit.cont .msg-head { display: flex; }
+.chat-skin .chat-list.searching .chat-line.has-next .msg-row .chat-time,
+.chat-skin .chat-line.search-hit.has-next .msg-row .chat-time { visibility: visible; }
+
+/* 25차 채팅 목록 */
+/* 목록이 숨으면 그 목록의 '새 메시지' 단추도 — 멀티라이브 통합·그리드·포커스 보기에서 숨은 선택 패인 목록의 단추(위로 올려 둔 채 보기를 바꾸면
+   안 읽은 수가 남는다)가 보이는 통합 목록·칸 위에 떠 있었다. 통합 목록의 단추는 그 목록 바로 뒤에 있다. */
+.ml-chat:not([data-mc-view="off"]) > .chat-jump:not(.merged-jump),
+.chat-list[hidden] + .chat-jump { display: none; }
+/* 통합 목록의 '새 메시지'(merged-lines.js) — 자리는 목록 바닥에서 12px 위(스크립트가 bottom 을 잰다) */
+.mc-merged { position: relative; }
+/* '새 메시지' 단추의 @ 표 — 안 읽은 줄 가운데 나를 부른 말이 있으면 */
+.chat-jump-at {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: var(--radius-pill);
+  flex: none; background: var(--on-primary); color: var(--primary); font-size: var(--fs-micro); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.chat-jump-at[hidden] { display: none; }
+/* 이미 떠 있는 단추에 @ 표가 새로 붙을 때(올려 읽는 중 나를 부름) — 말없이 바뀌어 눈에 띄지 않았다(26차). 멘션 수 배지와 같은 팝 */
+.chat-jump-at:not([hidden]) { animation: mo-pop .3s var(--ease-spring) backwards; }
+/* 멘션 모음 항목 — 누르면 그 줄로 간다 */
+.tray-item[data-mid] { cursor: pointer; }
+.tray-item[data-mid]:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; background: var(--hover); }
+/* 누를 수 있는 항목인데 누름 반응이 없었다(26차) — 넓은 줄과 같은 .985(motion.css '넓은 줄·카드는 덜'). 모션 줄이기는 전역 :active 규칙이 없앤다 */
+.tray-item[data-mid]:active { scale: .985; transition-duration: var(--dur-1); }
+/* 멘션 줄의 '등장 한 번만'(motion.css .chat-line.mo-in-done:is(.mention…) { animation: none }) 보다 세게 — 모음이 가리키는 줄은 대개 멘션 줄이다 */
+.chat-list > .chat-line.chat-line.tray-flash:not(.dp-flash) { border-radius: var(--radius-xs); animation: tray-flash 2.2s var(--ease-out) both; }
+@keyframes tray-flash {
+  0%, 35% { background: var(--primary-dim); box-shadow: inset 0 0 0 2px var(--primary-text); }
+  100% { background: transparent; box-shadow: inset 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .chat-list > .chat-line.chat-line.tray-flash:not(.dp-flash) { animation: none; background: var(--primary-dim); box-shadow: inset 0 0 0 2px var(--primary-text); } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .chat-list > .chat-line.chat-line.tray-flash:not(.dp-flash) { animation: none; background: var(--primary-dim); box-shadow: inset 0 0 0 2px var(--primary-text); }
+}
+
+/* 25차 채팅 도구 */
+/* 이모티콘 선택기 '최근' 탭(chat-composer.js) — 팩 그림 대신 시계 */
+.emoji-tab.recent { display: grid; place-items: center; color: var(--text-secondary); }
+.emoji-tab.recent svg { width: 18px; height: 18px; }
+.emoji-tab.recent.active { color: var(--primary-text); }
+.emoji-tab:focus-visible, .emoji-cell:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+/* 닉네임 말풍선 '이 화면의 최근 메시지 N개' */
+.up-item[data-up="recent"] { display: flex; align-items: center; gap: 6px; }
+/* 알약 면은 --active(반투명) — 예전 --surface-elevated 는 말풍선 면(--surface-popover)과 1.05:1 로 거의 안 보였고,
+   줄에 마우스를 올리면(--hover) 알약만 바탕보다 어두운 구멍처럼 남았다(26차) */
+.up-count {
+  flex: none; margin-left: auto; padding: 0 6px; border-radius: var(--radius-pill); background: var(--active);
+  color: var(--text-secondary); font-size: var(--fs-micro); font-variant-numeric: tabular-nums; line-height: 18px;
+}
+/* 후원 목록 '후원 순위'(donation-list.js) — 누르면 그 사람 후원만 */
+/* 좁은 칸(240px)에서는 줄을 넘겨 감싼다 — 가로로 넘치지 않게 */
+.dp-donors { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 10px 8px; min-width: 0; }
+.dp-donors[hidden] { display: none; }
+.dp-donors-label { flex: none; margin-right: 2px; color: var(--text-tertiary); font-size: var(--fs-micro); font-weight: 600; }
+.dp-donor {
+  flex: 0 1 auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: var(--radius-pill); overflow: hidden;
+  border: 1px solid var(--border-subtle); background: var(--surface-elevated); color: var(--text-primary); font-size: var(--fs-footnote); line-height: 16px;
+}
+/* 전환은 motion.css 전역 단추 규칙(:where(button) — 색 --dur-2·--ease-out, 누름 크기 스프링)을 그대로 쓴다(26차). 예전엔 여기 transition
+   한 줄(.12s ease)이 그 목록을 덮어 누름 .95 가 전환 없이 뚝 줄고 뚝 돌아왔다 */
+.dp-donor b { min-width: 0; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.dp-donor:hover { background: var(--surface-overlay); border-color: var(--border); }
+.dp-donor.active { border-color: color-mix(in srgb, var(--donation) 60%, transparent); background: color-mix(in srgb, var(--donation) 16%, var(--surface-elevated)); }
+/* 고른 칩은 호버에도 고른 색을 지키며 조금 짙어진다(26차) — 예전엔 호버 반응이 없어 고른 칩만 눌리지 않는 것처럼 보였다 */
+.dp-donor.active:hover { background: color-mix(in srgb, var(--donation) 24%, var(--surface-elevated)); }
+.dp-donor-rank {
+  flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--donation) 22%, transparent); color: var(--text-primary); font-size: var(--fs-micro); font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.dp-donor-sum { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 고른 칩(후원 색 바탕) 위 금액은 본문 색 — --text-secondary 는 호버 바탕(24% 혼합)에서 4.04:1 이었다(40차 T-D28) */
+.dp-donor.active .dp-donor-sum { color: var(--text-primary); }
+/* 26차 채팅 도구 */
+/* 슬래시 명령 자동 완성(chat-composer.js) — 명령 이름과 설명을 한 줄에, 설명은 남는 폭에서 말줄임 */
+.chat-autocomplete.ac-commands .ac-item { gap: 10px; }
+.ac-cmd { flex: none; font-weight: 700; color: var(--text-primary); font-variant-ligatures: none; }
+.ac-cmd i { font-style: normal; font-weight: 500; color: var(--text-tertiary); }
+.ac-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: var(--fs-footnote); text-align: right; }
+.ac-item.active .ac-cmd { color: var(--primary-text); }
+/* 채팅 통계 '분당 메시지' 막대(chat-extras.js) — 지금 분은 아직 차는 중이라 옅게 */
+/* 막대는 15칸 기준 폭(16px)을 넘지 않고 오른쪽(지금)부터 쌓는다(27차) — 예전엔 연결 직후 1~2분이면 막대 하나가 칸 전체 폭(270px)을
+   채워 그래프가 아니라 초록 띠로 보였다. 열 때 바닥에서 차오른다(모션 줄이기면 전역 규칙이 바로). */
+.stat-trend { display: flex; align-items: flex-end; justify-content: flex-end; gap: 4px; height: 44px; padding: 4px 8px 8px; }
+.stat-bar {
+  flex: 1 1 0; min-width: 0; max-width: 16px; height: max(2px, var(--h, 0%)); border-radius: 2px 2px 1px 1px; background: color-mix(in srgb, var(--primary) 70%, transparent);
+  animation: stat-grow var(--dur-3) var(--ease-out) backwards;
+}
+.stat-bar.now { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+/* 크기(scale) 대신 위에서부터 가린 것을 걷는다 — 막대의 상자 크기는 처음부터 그대로라 잰 높이·배치가 흔들리지 않는다 */
+@keyframes stat-grow { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* 영상 위 후원 알림 대기열(donations.js) — 묶음 아래 '외 N건 대기', 사라지는 알림은 제 자리를 접어 아래 알림이 미끄러져 올라온다
+   (예전엔 지운 순간 아래 알림이 한 칸씩 툭 올라붙었다). 모션 줄이기면 전역 규칙이 시간을 0 으로 만든다. */
+.stream-alert-more {
+  order: 1; align-self: center; padding: 3px 10px; border-radius: var(--radius-ms);
+  background: rgba(14, 15, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.86);
+  font-size: var(--fs-footnote); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.stream-alert-more[hidden] { display: none; }
+/* 처음 뜰 때 툭 나타나지 않게(27차) — 글(N건)만 바뀔 때는 다시 돌지 않는다 */
+.stream-alert-more:not([hidden]) { animation: mo-fade var(--dur-2) var(--ease-out) backwards; }
+/* 접힘은 자리(margin)가 줄어드는 움직임이라 모션 토큰의 들고 나는 곡선으로(27차, 예전 키워드 ease) — 시간(0.35s)은 donations.js ALERT_OUT_MS 와 짝 */
+.stream-alert.leaving { animation-name: alert-out-fold; animation-timing-function: var(--ease-in-out); }
+@keyframes alert-out-fold { to { opacity: 0; transform: translateY(-8px); margin-bottom: calc(-1 * (var(--alert-h) + 8px)); } }
+
+/* 26차 시청 채팅 */
+/* 채팅 너비 표(splitter.js) — 끄는 동안·키로 바꾼 직후 막대 옆에 지금 너비(끝값이면 최소·최대·기본) */
+.chat-width-tip {
+  position: absolute; top: 50%; right: calc(100% + 6px); translate: 0 -50%; z-index: 8; pointer-events: none;
+  padding: 4px 9px; border-radius: var(--radius-pill); background: var(--surface-popover); border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md); color: var(--text-primary); font-size: var(--fs-caption); font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default;
+}
+.chat-width-tip[hidden] { display: none; }
+.chat-width-tip:not([hidden]) { animation: mo-fade var(--dur-1, .1s) var(--ease-out) backwards; }
+/* 영상 위 채팅의 왼쪽 가장자리 — 끌어서 폭 조절. 사이드 배치·좁은 창 겹침에서는 쓰지 않는다. */
+.chat-overlay-edge { display: none; }
+:is(.viewer.chat-mode-overlay .chat, .ml-body.chat-overlay .ml-chat) > .chat-overlay-edge {
+  display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; z-index: 4; cursor: col-resize; touch-action: none;
+}
+/* 잡는 폭 8px·막대 2px 는 너비 막대(.chat-splitter)와 같게(27차, 예전 7px) */
+.chat-overlay-edge::after {
+  content: ""; position: absolute; left: 3px; top: 14px; bottom: 14px; width: 2px; border-radius: 1px; background: var(--primary);
+  opacity: 0; transition: opacity var(--dur-2) var(--ease-out);
+}
+.chat-overlay-edge:hover::after, .resizing .chat-overlay-edge::after, .chat-overlay-edge:focus-visible::after { opacity: 1; }
+.chat-overlay-edge:focus-visible::after { background: var(--primary-text); }
+.chat-overlay-edge:focus-visible { outline: none; }
+/* 가장자리 표는 채팅 안쪽(오른쪽)으로 — 바깥(왼쪽)은 영상이라 */
+.chat-overlay-edge .chat-width-tip { right: auto; left: calc(100% + 6px); }
+/* 접어 둔 채팅을 펼칠 때 — 자리를 바로 잡고 살짝 나타난다(transform 은 쓰지 않는다: 안의 떠 있는 메뉴 기준이 바뀐다) */
+@keyframes chat-panel-in { from { opacity: .66; } to { opacity: 1; } }
+.chat.chat-opening { animation: chat-panel-in var(--dur-2) var(--ease-out) backwards; }
+@media (prefers-reduced-motion: reduce) { .chat.chat-opening, .chat-width-tip:not([hidden]) { animation: none; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.chat.chat-opening, .chat-width-tip:not([hidden])) { animation: none; }
+}
+/* 멀티채팅 개요 칩의 안 읽은 수(multichat.js 탭 보기) — 채널 색 알약 */
+/* 높이 18px·옆 여백 6px — 채팅의 다른 수 알약(@ 표·이 사람 메시지 수·말풍선 채팅 수)과 같게(27차, 예전 16px) */
+.mc-unread {
+  flex: none; min-width: 18px; padding: 0 6px; border-radius: var(--radius-pill); text-align: center;
+  background: color-mix(in srgb, var(--mc-color) 20%, transparent); color: var(--text-primary);
+  font-size: var(--fs-micro); font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.mc-chip.active .mc-unread { display: none; }
+
+/* 26차 채팅 목록 */
+/* 키보드로 고른 줄(chat-actions.js .kb-cur)이 묶음의 이어진 줄이면 — 머리(이름)가 display:none 이라 화면 읽기가 누구 말인지 읽지 못했다.
+   자리는 그대로 두고 화면 읽기에만 보이게 꺼낸다(검색 중에는 머리가 이미 보인다). 감춘 시각(.has-next)도 고른 줄은 보인다. */
+.chat-skin .chat-list:not(.searching) > .chat-line.cont.kb-cur:not(.search-hit) .msg-head {
+  display: flex; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.chat-skin .chat-line.has-next.kb-cur .msg-row .chat-time { visibility: visible; }
+/* 시각 — 올리면 날짜·'N분 전' 풍선 도움말(chat.js installTimeTips) */
+.chat-time[data-ts] { cursor: default; }
+/* 빠른 채팅 마우스 멈춤 알약(chat.js startHoverPause) — '새 메시지'(브랜드 색)와 구별되는 중립 면. 누르면 이어 간다 */
+.chat-jump.paused { background: var(--surface-popover); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border), var(--shadow-md); }
+.chat-jump.paused svg { color: var(--primary-text); }
+.chat-jump.paused .chat-jump-at { background: var(--primary); color: var(--on-primary); }
+/* 호버·누름도 중립 면 그대로(27차) — 예전엔 '새 메시지' 키 모양(motion.css --pk-*)을 물려받아 호버하면 테두리가 사라지고 브랜드색 턱이,
+   누르면 면이 브랜드색(--pk-press)이 되어 다크에서 흰 글자가 초록 위 1.6:1 로 묻혔다. 키 모양 변수를 중립 면 기준으로 다시 정한다. */
+.chat-jump.paused {
+  --pk-face: var(--surface-popover); --pk-shade: var(--text-primary);
+  --pk-lit: var(--hover); --pk-rim: var(--border); --pk-drop: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+.chat-jump.paused:is(:hover, :focus-visible):not(:active) { box-shadow: inset 0 0 0 1px var(--text-tertiary), var(--shadow-md); }
+/* '이 사람 채팅만 보기' 띠의 메시지 수 — 이름이 길어 줄어도 수는 남는다 */
+.chat-solo .solo-count {
+  flex: none; padding: 0 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--text-secondary); font-size: var(--fs-micro); font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.chat-solo .solo-count:empty { display: none; }
+/* 대비 높이기(macOS '대비 증가'·prefers-contrast: more) — 옅은 면으로만 구별되던 26차 알약·표에 테두리를 세우고 옅은 막대를 짙게(27차).
+   Windows 고대비는 이 질의도 맞으므로 아래 forced-colors 블록을 뒤에 두어 시스템 색이 이긴다. */
+@media (prefers-contrast: more) {
+  :is(.chat-solo .solo-count, .up-count, .mc-unread) { color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-tertiary); }
+  .chat-jump.paused { box-shadow: inset 0 0 0 1px var(--text-secondary), var(--shadow-md); }
+  .chat-jump.paused:is(:hover, :focus-visible):not(:active) { box-shadow: inset 0 0 0 2px var(--text-secondary), var(--shadow-md); }
+  .chat-width-tip { border-color: var(--text-tertiary); }
+  .stat-bar { background: var(--primary-text); }
+  .stat-bar.now { background: color-mix(in srgb, var(--primary-text) 60%, transparent); }
+  .ac-cmd i { color: var(--text-secondary); }
+}
+/* 고대비(Windows 고대비 테마 — WebView2 forced-colors) — 엔진이 바탕색을 시스템 색으로 바꾼다(27차).
+   ① 오버레이 폭 손잡이는 초점을 바탕색 막대(::after)로만 보여 키보드 초점이 사라졌다(너비 막대 .chat-splitter 는 '키보드 포커스' 고대비 규칙이 있다).
+   ② 분당 메시지 막대가 바탕색뿐이라 통째로 사라졌다 — 시스템 글자색으로 칠한다(지금 분은 GrayText).
+   ③ 수 알약(@ 표·이 사람 메시지 수·말풍선 채팅 수·개요 칩 안 읽은 수)은 면이 사라져 숫자가 옆 글에 붙어 보였다 — 얇은 윤곽. */
+@media (forced-colors: active) {
+  .chat-overlay-edge:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  .chat-overlay-edge::after { forced-color-adjust: none; background: Highlight; }
+  .stat-bar { forced-color-adjust: none; background: CanvasText; }
+  .stat-bar.now { background: GrayText; }
+  :is(.chat-jump-at, .chat-solo .solo-count, .up-count, .mc-unread) { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .mc-dot { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 2px CanvasText; }
+  .mc-dot.ok { background: Highlight; box-shadow: none; }
+  .mc-dot.bad { background: CanvasText; box-shadow: none; }
+}
+#ctl-quality[aria-expanded="true"], #ctl-panel[aria-expanded="true"], .vt-q-badge[aria-expanded="true"] { background: rgba(255, 255, 255, 0.2); color: #fff; }
+
+/* 27차 채팅 목록 */
+/* 연결 상태 글자 — 누르면(Enter·Space) 연결 진단을 알림으로. 누를 수 있는 것처럼 보이게, 키보드 초점 고리. */
+.chat-state[tabindex="0"] { cursor: pointer; border-radius: var(--radius-xs); outline: none; }
+.chat-state[tabindex="0"]:hover { text-decoration: underline; text-underline-offset: 2px; }
+.chat-state[tabindex="0"]:focus-visible { box-shadow: var(--focus-ring); }
+/* 고정한 줄 — 누르면 채팅의 그 줄로. 호버 면·누름 반응·초점 고리(모션 줄이기면 색만). */
+.chat-pin .pin-body[role="button"] {
+  cursor: pointer; border-radius: var(--radius-xs); outline: none; margin: -2px -4px; padding: 2px 4px;
+  transition: background-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.chat-pin .pin-body[role="button"]:hover { background: var(--primary-dim); }
+.chat-pin .pin-body[role="button"]:active { transform: scale(.99); }
+.chat-pin .pin-body[role="button"]:focus-visible { box-shadow: var(--focus-ring); }
+@media (prefers-reduced-motion: reduce) { .chat-pin .pin-body[role="button"]:active { transform: none; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .chat-pin .pin-body[role="button"]:active { transform: none; }
+}
+
+/* 27차 채팅 도구 */
+/* 후원 목록 CSV 저장 단추(donation-list.js) — 정렬 뒤, 닫기 단추와 같은 크기·색, 저장하는 동안은 기다림 커서 */
+.dp-export { flex: none; width: 28px; height: 28px; margin-left: auto; color: var(--text-tertiary); }
+.dp-export svg { width: 15px; height: 15px; }
+.dp-export:hover:not(:disabled) { color: var(--text-primary); }
+.dp-export:disabled { opacity: .4; }
+.dp-export[aria-busy="true"] { cursor: progress; color: var(--primary-text); }
+
+/* 27차 시청 채팅 */
+/* 오버레이 채팅 왼쪽·오른쪽(splitter.js installOverlaySide) — 단추는 시청 화면 오버레이일 때만. 왼쪽에 두면 폭 가장자리·너비 표도 반대쪽으로 */
+.viewer:not(.chat-mode-overlay) .chat-overlay-side { display: none; }
+.chat-overlay-side svg { width: 16px; height: 16px; }
+.viewer.chat-mode-overlay.overlay-left .chat { right: auto; left: 16px; }
+.viewer.chat-mode-overlay.overlay-left .chat > .chat-overlay-edge { left: auto; right: 0; }
+.viewer.chat-mode-overlay.overlay-left .chat > .chat-overlay-edge::after { left: auto; right: 3px; }
+.viewer.chat-mode-overlay.overlay-left .chat-overlay-edge .chat-width-tip { left: auto; right: calc(100% + 6px); }
+/* 멀티채팅 칩 순서 바꾸기(multichat.js bindChipReorder) — 끄는 칩은 떠 오르고, 놓일 자리는 칩 사이 틈(6px) 가운데 막대로 */
+.mc-overview.mc-reordering, .mc-chip-group.mc-dragging > .mc-chip { cursor: grabbing; }
+.mc-chip-group.mc-dragging { z-index: 2; }
+.mc-chip-group.mc-dragging > .mc-chip { background: var(--surface-elevated); box-shadow: var(--shadow-md); }
+.mc-chip-group.mc-drop-before::before, .mc-chip-group.mc-drop-after::after {
+  content: ""; position: absolute; top: 3px; bottom: 3px; width: 2px; border-radius: 1px; background: var(--primary); pointer-events: none;
+}
+.mc-chip-group.mc-drop-before::before { left: -4px; }
+.mc-chip-group.mc-drop-after::after { right: -4px; }
+/* 오버레이 폭(최대 560px)이 시청 화면보다 넓으면(작은 플레이어 창) 채팅이 왼쪽 밖으로 나가 폭 가장자리를 잡을 수 없었다 — 화면 안(양옆 16px)으로 */
+.viewer.chat-mode-overlay .chat { max-width: calc(100% - 32px); }
+/* 멀티채팅 개요 칩 — 탭 역할인데 올려도 반응이 없어 누를 수 있는지 보이지 않았다. 고른 칩(.active)의 면·테두리와 겹치지 않게 한 단계 옅게 */
+.mc-chip:not(.active):hover { background: color-mix(in srgb, var(--mc-color) 8%, var(--surface-elevated)); border-color: var(--border); }
+/* [65차] 영상 위(오버레이) 채팅은 테마와 상관없이 어두운 면 — 라이트 테마의 '서버 닉네임 색 어둡게(brightness .72)'가 거기에도 걸려
+   #6e72ff 가 #4f52b8 쯤으로 어두워져 어두운 면 위 약 2.6:1 로 읽기 어려웠다. 위 라이트 규칙(0,3,1)보다 구체적이라 순서와 무관하게 이긴다. */
+:is(.viewer.chat-mode-overlay .chat, .ml-body.chat-overlay .ml-chat) .chat-line .nick[style] { filter: none; }
+/* [65차] 고대비(Windows 고대비 테마 — WebView2 forced-colors) — 엔진이 바탕색을 시스템 색으로, box-shadow 를 지운다.
+   ① 설정 토글은 진짜 input 이 opacity 0 이고 홈·손잡이를 바탕색으로만 그려 스위치 모양과 켜짐이 통째로 사라졌다.
+   ② 사이드바 '지금 화면'은 바탕·왼쪽 막대·아이콘색이 모두 사라져(접힌 레일은 글자 굵기 단서마저 없다) 어디 있는지 알 수 없었다.
+   ③ 고른 세그먼트·칩·이모티콘 탭·멀티채팅 칩은 바탕(·그림자·판)으로만 골랐음을 보여 고른 칸이 보이지 않았다.
+   ④ 채팅 연결 상태·고정 메시지는 초점을 box-shadow 로만 그려 키보드 초점이 보이지 않았다.
+   ⑤ 다시보기 카드의 본 만큼 막대·받기·업데이트 진행 막대는 채운 부분이 바탕색이라 사라졌다. */
+@media (forced-colors: active) {
+  .toggle span { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
+  .toggle span::after { background: CanvasText; top: 1px; left: 1px; }
+  .toggle input:checked + span { background: Highlight; border-color: Highlight; }
+  .toggle input:checked + span::after { background: HighlightText; }
+  .toggle input:disabled + span { border-color: GrayText; }
+  .toggle input:disabled + span::after { background: GrayText; }
+  .nav-item.active { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is(.nav-item.active, .palette-item.active, .mb-item.is-watching)::before { forced-color-adjust: none; background: Highlight; }
+  .seg-glider { display: none; }
+  :is(.segmented .seg.active, .chip.active, .emoji-tab.active, .mc-chip.active) {
+    forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
+  }
+  :is(.chat-state[tabindex="0"], .chat-pin .pin-body[role="button"]):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  :is(.progress-bar i, .dl-fill, .update-progress-bar i) { forced-color-adjust: none; background: Highlight; }
+  .progress-bar { forced-color-adjust: none; background: GrayText; }
+}
+/* [65차] 멀티채팅 개요 칩 줄은 가로 스크롤(overflow-x) 칸이라 칩의 바깥 초점 테두리(2px + 2px 띄움)가 윗변·첫 칩 왼변에서 잘렸다 — 안쪽으로 */
+.mc-chip:focus-visible { outline-offset: -2px; }
+/* [65차] 좁은 보조 창(최소 360px) 레이아웃 —
+   ① 채팅 프로필 시트는 단추 다섯 개가 줄바꿈 없이 줄어 '하이라이/트'·'ID/복사'처럼 음절에서 끊겼고(기본 420px 채팅 창에서도),
+      높이 제한이 없어 낮은 창(약 480px 미만)에서는 위아래가 잘린 채 스크롤도 되지 않아 '닫기'를 누를 수 없었다.
+   ② 통계 창 폭 약 394px 미만에서 순위 막대(많이 본 채널·비중)와 좁은 채널 순위표의 최소 열 합(약 292·294px)이 카드 안쪽
+      (258px)을 넘어 가로 스크롤이 생겼다 — 막대 칸을 줄이고 순위표는 막대를 뺀다.
+   ③ 멀티채팅 그리드 보기는 열 최소 300px 이 좁은 창 본문(296px)보다 커 칸 오른쪽이 잘렸다.
+   ④ 채팅 창 머리줄은 페이지 여백(10px)보다 크게 위로 당겨져(-24px) 아바타·제목이 위 띠에 2px 로 붙었다. */
+.profile-sheet { max-height: calc(100vh - 32px); overflow-y: auto; }
+.profile-sheet .sheet-actions { flex-wrap: wrap; }
+.profile-sheet .sheet-actions .btn { white-space: nowrap; }
+.share-bars:not(.len-bars) { container-type: inline-size; }
+@container (max-width: 300px) {
+  .share-bars li { grid-template-columns: 20px minmax(0, 1fr) minmax(24px, .6fr) 40px auto; gap: 6px; }
+}
+@container (max-width: 300px) {
+  .rt-row { grid-template-columns: 20px minmax(0, 1fr) 72px; gap: 8px; }
+  .rt-row .rt-bar { display: none; }
+}
+.mc-panes.layout-grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+:root[data-window="chat"] .chatonly-head { margin-top: -10px; top: -10px; }
+/* [65차] 멀티채팅 창 최소 크기(360×320) — 머리줄이 네 줄(제목 · 보기 전환+채널 추가 · 모두 닫기 · 검색)로 쌓여 채팅 칸(.mc-body,
+   flex 1·min-height 0)이 0px 이 되어 채팅이 전혀 보이지 않았다. 아주 좁으면 '채널 추가'는 아이콘만(이름은 aria-label) 두어
+   '모두 닫기'가 같은 줄에 들어가게 하고, 낮은 창에서는 채팅 칸 최소 높이를 두고 화면이 스크롤되게 한다. */
+@container mcpage (max-width: 479px) {
+  .mc-header .ch-add > span { display: none; }
+}
+@media (max-height: 560px) {
+  :root[data-window="multichat"] .page-multichat { overflow-y: auto; }
+  :root[data-window="multichat"] .mc-body { flex: 1 0 auto; min-height: 200px; }
+}
+
+
+
+/* [79차] 멀티채팅 탭·그리드 검색 중 칩마다 그 채널의 일치 수(multichat-overview renderChipHits) — 안 읽은 수(.mc-unread)와 같은 알약 틀,
+   검색 강조색(경고 노랑)으로 구분한다. 0건은 옅게. 고른 칩에도 보인다(지금 탭의 수도 알려야 한다). */
+.mc-hits {
+  flex: none; min-width: 18px; padding: 0 6px; border-radius: var(--radius-pill); text-align: center;
+  background: color-mix(in srgb, var(--warning) 24%, transparent); color: var(--text-primary);
+  font-size: var(--fs-micro); font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.mc-hits.zero { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-secondary); }

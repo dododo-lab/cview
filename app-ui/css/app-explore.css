@@ -1,0 +1,577 @@
+/* 탐색·커맨드 팔레트·설정·설정 효과·플레이어 고급 패널·시청 부가 — app.css 에서 나눈 묶음(8/15). 앞 파일 다음 순서로 읽혀야 같은 캐스케이드다(index.html·menubar.html). */
+
+/* ══ 탐색 (pages.js·categories.js·palette.js) ═════════════════ */
+.list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); margin-bottom: var(--sp-lg); }
+.list-toolbar .chips { margin: 0; flex-basis: 100%; }
+.chip-count { font-size: var(--fs-micro); color: var(--text-tertiary); margin-left: 2px; font-variant-numeric: tabular-nums; line-height: 1; } /* 작은 글씨가 칩 줄 높이(18px)를 넘어 키우지 않게. [69차] 흐림(opacity .7) 대신 3차 글자색 — 라이트에서 3.6:1 이던 10px 숫자가 4.5:1 넘게 */
+.chip:is(.active, :active) .chip-count { color: inherit; opacity: 1; }
+/* 줄 목록(팔로잉 간결 보기·전체 채널) — 칸 배치는 아래 '팔로잉' 묶음에 */
+.dense-list { display: flex; flex-direction: column; }
+.dense-row { position: relative; display: grid; align-items: center; min-width: 0; border-radius: var(--radius-ms); cursor: pointer; }
+.dense-row:hover { transform: none; }
+.dense-row .avatar { display: block; }   /* 그림이 없는 채널의 빈 동그라미(span)도 자리를 지키게 */
+/* 목록 도구 줄의 찾기 칸(멀티채팅 메시지 검색 포함) — 옆 세그먼트·칩과 같은 높이·모서리, 큰 검색칸과 같은 돋보기 */
+.follow-find, .mc-search {
+  height: var(--control-md); border: 1px solid var(--border-subtle); border-radius: var(--radius-ms); padding: 0 10px 0 32px;
+  background: var(--surface-base) var(--glyph-search) 10px center / 15px no-repeat;
+}
+.follow-find { width: 200px; }
+:is(.follow-find, .mc-search):focus { border-color: var(--primary-text); }
+.search-tabs { margin-bottom: var(--sp-lg); }
+/* 검색 결과 — 구역(라이브·채널·다시보기·클립)을 같은 간격으로 쌓고, 전체 탭 미리보기는 한 줄 선반 */
+.search-results { display: flex; flex-direction: column; gap: var(--sp-xxl); padding-bottom: var(--sp-xxl); }
+.search-results > .search-tabs { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-bottom: calc(-1 * var(--sp-md)); }
+.search-results > .search-tabs::-webkit-scrollbar { display: none; }
+.search-tabs .seg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.seg-count { font-size: var(--fs-footnote); font-weight: 500; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.seg.active .seg-count { color: var(--primary-text); }
+.seg.failed .seg-count { color: var(--error); }
+.search-results > :is(.search-source-error, .empty) { margin: 0; }
+.search-results > .load-more { margin: 0 auto; }
+.search-section { min-width: 0; }
+.search-section .section-head { align-items: center; min-height: 32px; margin-bottom: var(--sp-md); }
+.search-section .section-title { display: inline-flex; align-items: center; gap: var(--sp-sm); }
+.search-section .section-title .count { margin: 0; vertical-align: 0; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.see-all { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.see-all svg { width: 14px; height: 14px; }
+.shelf-nav[hidden] { display: none; }
+/* [69차] 끝에 닿은 쪽 넘김 단추 — 눌러도 움직이지 않는다(pages-search-render.js fitShelves) */
+.shelf-nav [aria-disabled="true"] { opacity: .35; pointer-events: none; }
+.search-section:hover .shelf-nav { opacity: 1; }
+/* 선반 — 오른쪽에 더 있을 때만 끝을 흐린다(fitShelves). 카드가 들릴 때 고리가 잘리지 않게 위아래 여백. */
+.search-preview { margin: -6px -6px -8px; }
+.search-preview.has-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.search-preview.channel-shelf { grid-auto-columns: minmax(230px, calc((100% - 3 * var(--sp-lg)) / 4)); }
+.search-preview.clip-preview { grid-auto-columns: minmax(150px, calc((100% - 7 * var(--sp-lg)) / 8)); }
+.clip-preview .thumb { aspect-ratio: 9 / 16; }
+/* 조회수·날짜 줄을 한 줄 안에서 맞춘다 — 미리보기 선반과 클립은 제목 한 줄(전체 제목은 title), 다시보기 격자는 두 줄 자리를 늘 잡는다 */
+.search-results :is(.search-preview, .clip-grid) .card-title { -webkit-line-clamp: 1; }
+.search-results .grid:not(.clip-grid) .media-card .card-title { min-height: calc(2em * 1.35); }
+
+/* 채널 행 — 아바타(못 받으면 첫 글자) · 이름+인증+LIVE · 팔로워 · 호버 화살표 */
+.cr-avatar { position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-overlay); }
+.cr-avatar .avatar { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cr-avatar .avatar[hidden] { display: none; }
+.cr-initial { display: none; font-size: var(--fs-subhead); font-weight: 700; color: var(--text-secondary); }
+.cr-avatar.fallback { background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 22%, var(--surface-overlay)), var(--surface-overlay)); }
+.cr-avatar.fallback .cr-initial { display: block; }
+.channel-row.is-live .cr-avatar { box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 4px var(--live); }
+.channel-row.is-live:hover .cr-avatar { box-shadow: 0 0 0 2px var(--surface-elevated), 0 0 0 4px var(--live); }
+.channel-row .card-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cr-name { display: flex; align-items: center; min-width: 0; font-size: var(--fs-body); }
+.cr-name strong { min-width: 0; }
+.cr-live { flex: none; margin-left: 6px; padding: 1px 5px; border-radius: var(--radius-xxs); background: var(--live-badge); color: #fff; font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.4px; line-height: 1.4; }
+.channel-row .card-meta { margin-top: 0; }
+.cr-followers { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cr-go { flex: none; display: grid; color: var(--text-tertiary); opacity: 0; transition: opacity 0.16s var(--ease-out); }
+.cr-go svg { width: 16px; height: 16px; }
+:is(.channel-row, .follow-row):is(:hover, :focus-visible, :has(> .card-open:focus-visible)) .cr-go { opacity: 1; }
+.recent-chip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 12px; }
+.recent-chip .link-btn { padding: 0; color: var(--text-primary); }
+/* [62차] 주소를 붙여 넣어 찾은 검색어(띄어쓰기 없음)는 칩이 화면보다 넓어져 지우기(✕)가 밖으로 밀렸다 — 칩은 폭 안에서 말줄임. */
+.recent-chip { max-width: 100%; }
+.recent-chip .link-btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-chip .chip-x { flex: none; }
+.chip-x { border: 0; background: transparent; color: var(--text-tertiary); font-size: var(--fs-micro); padding: 3px 6px; border-radius: var(--radius-pill); }
+.chip-x:hover { background: var(--active); }
+.category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--sp-md); }
+.category-card {
+  position: relative; display: flex; flex-direction: column; text-align: left; border-radius: var(--radius-lg); overflow: hidden;
+  border: 1px solid var(--border-subtle); background: var(--surface-base); padding: 0;
+  transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
+}
+/* 호버는 카드+고정 별 묶음(.category-item) 기준 — 별에 마우스를 올리면 카드 호버가 풀려 카드가 내려앉았다(감사 UX-M04) */
+.category-item:hover > .category-card { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.category-pin { transition: translate .15s var(--ease-out); }
+.category-item:hover > .category-pin { translate: 0 -2px; }
+.category-art { position: relative; aspect-ratio: 16 / 8; background: var(--surface-elevated); overflow: hidden; }
+.category-art img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.1); }
+.category-info { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.category-info strong { font-size: var(--fs-body); }
+.category-info span { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.category-item { position: relative; display: flex; flex-direction: column; }
+.category-item > .category-card { flex: 1; }
+.category-pin { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.5); color: rgba(255, 255, 255, 0.6); font-size: var(--fs-caption); cursor: pointer; }
+.category-pin:focus-visible { outline: none; box-shadow: var(--focus-ring); color: #fff; }
+.category-pin.on { color: #f5b400; } /* 늘 어두운 원 위 — 라이트 --accent-yellow(#a87400)는 검정 반투명 위에서 어두웠다 */
+.category-pin:hover { color: #fff; }
+.clip-shelf { grid-auto-columns: minmax(150px, 170px); }
+.clip-shelf .thumb { aspect-ratio: 9 / 16; }
+
+/* 커맨드 팔레트 */
+.palette-scrim { position: fixed; inset: 0; z-index: var(--z-palette); background: var(--scrim); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.palette-scrim[hidden] { display: none; }
+.palette {
+  width: min(620px, 92vw); max-height: 70vh; display: flex; flex-direction: column; border-radius: var(--radius-lg); overflow: hidden;
+  background: var(--surface-popover); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg);
+}
+.palette-input { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); }
+.palette-input svg { width: 18px; height: 18px; color: var(--text-tertiary); flex: none; }
+.palette-input input { flex: 1; border: 0; background: transparent; outline: none; font-size: var(--fs-subhead); }
+.palette-input kbd { font-family: inherit; font-size: var(--fs-micro); color: var(--text-tertiary); border: 1px solid var(--border-subtle); border-radius: var(--radius-xxs); padding: 2px 5px; }
+.palette-list { overflow-y: auto; padding: 6px; }
+.palette-group { font-size: var(--fs-micro); font-weight: 700; color: var(--text-tertiary); padding: 8px 10px 4px; }
+.palette-item { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-ms); cursor: pointer; }
+.palette-item.active { background: var(--primary-dim); }
+.palette-item.active::before { inset-inline-start: 0; } /* 고른 줄 막대(app-shell.css 공용) — 아이콘 없는 줄이라 글자와 붙지 않게 줄 끝에 */
+.palette-item .avatar { width: 26px; height: 26px; }
+.palette-label { font-weight: 600; font-size: var(--fs-caption); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 긴 채널 이름이 줄 밖으로 넘쳤다 */
+.palette-hint { flex: 1; text-align: right; color: var(--text-tertiary); font-size: var(--fs-footnote); }
+
+/* ══ 셸 (SYS-02·09·12·13·14) ═══════════════════════════════════ */
+.toast-stack { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: var(--z-toast); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toast-stack .toast {
+  /* 낱개 .toast 의 left:50%·bottom 을 지운다 — 동작 단추가 있는 토스트는 position:relative(motion.css 타이머 줄)라
+     남아 있으면 스택 너비의 절반만큼 오른쪽·24px 위로 밀려 하단 중앙에서 벗어났다. */
+  position: static; inset: auto; transform: none; pointer-events: auto; display: flex; align-items: center; gap: 12px;
+  background: var(--surface-popover); color: var(--text-primary); padding: 9px 14px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg); font-size: var(--fs-caption); max-width: min(560px, 90vw);
+}
+.toast-action { border: 0; background: var(--primary-dim); color: var(--primary-text); font-weight: 700; padding: 4px 10px; border-radius: var(--radius-sm); }
+/* [62차] 띄어쓰기 없는 긴 글(받기 실패의 파일 경로·주소, 긴 영상 제목)이 토스트 폭을 넘겨 '다시 시도'·'Finder 에서 보기' 단추가
+   화면 밖으로 밀렸다 — 글은 줄을 바꾸고 단추는 줄지 않게. */
+.toast-stack .toast-text { min-width: 0; overflow-wrap: anywhere; }
+.toast-stack .toast-action { flex: none; }
+.offline-banner {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 40; height: var(--offline-h, 34px); padding: 0 16px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; font-size: var(--fs-caption);
+  font-weight: 600; color: var(--on-warning); background: var(--warning);
+}
+.offline-banner > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.offline-banner[hidden] { display: none; }
+/* 띠가 떠 있는 동안 화면을 띠 아래로 — 예전엔 띠가 화면 위를 덮어 날짜·머리줄·뒤로 단추가 가려졌다 */
+.content.is-offline > .page { top: var(--offline-h, 34px); }
+.content.is-offline > .insight-panel { top: var(--offline-h, 34px); }
+.freshness { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.sheet.wide { width: min(860px, 94vw); }
+/* 앱 시트(단축키·앱 정보 등, app-sheets.js) — 창보다 길면 안에서 스크롤하고 닫기 줄은 아래에 붙어 있는다.
+   단축키 묶음이 늘자 짧은 창에서 닫기 단추가 화면 밖으로 나갔다. */
+/* [69차] 확인 모달도 — 작은 통계 창(360×320)에서 지우기·취소가 화면 밖으로 밀렸다 */
+:is(.sheet-scrim.app-sheet, .sheet-scrim.confirm-sheet) > .sheet { max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+:is(.sheet-scrim.app-sheet, .sheet-scrim.confirm-sheet) > .sheet > .sheet-actions { position: sticky; bottom: calc(-1 * var(--sp-xl)); margin-bottom: calc(-1 * var(--sp-xl)); padding: var(--sp-sm) 0 var(--sp-xl); background: var(--surface-popover); }
+.shortcut-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-lg); }
+.shortcut-cols h3 { font-size: var(--fs-caption); color: var(--text-tertiary); margin-bottom: 6px; }
+.shortcut-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: var(--fs-caption); }
+.shortcut-row kbd { min-width: 92px; font-family: inherit; font-size: var(--fs-footnote); font-weight: 600; padding: 2px 6px; border-radius: var(--radius-xs); border: 1px solid var(--border-subtle); background: var(--surface-elevated); text-align: center; }
+.about { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 8px 0; }
+.brand-mark.big { width: 64px; height: 64px; border-radius: var(--radius-lg); display: grid; place-items: center; font-size: var(--fs-title); color: var(--on-primary); background: var(--brand-gradient); box-shadow: 0 10px 30px var(--primary-glow); }
+.small { font-size: var(--fs-footnote); }
+.update-sheet { display: flex; flex-direction: column; gap: var(--sp-sm); min-width: min(340px, 100%); max-width: 480px; }
+.update-summary { font-weight: 700; }
+.update-summary.is-new { color: var(--primary-text); }
+.update-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: var(--fs-caption); }
+.update-facts dt { color: var(--text-tertiary); }
+.update-facts dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-all; }
+.update-notes { max-height: 220px; overflow: auto; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background: var(--surface-elevated); font: inherit; font-size: var(--fs-caption); white-space: pre-wrap; }
+
+/* ══ 설정 (settings.js) ════════════════════════════════════════ */
+.settings-top { display: flex; align-items: center; gap: var(--sp-md); flex-wrap: wrap; margin-bottom: var(--sp-lg); max-width: 1320px; }
+.settings-tabs { margin: 0; flex: 0 1 auto; }
+.settings-find { position: relative; flex: 1 1 210px; min-width: 0; max-width: 480px; } /* 1440 폭에서 카드 오른쪽 끝과 맞는다 */
+.settings-find > span, .settings-reset { position: absolute; inset-block: 0; margin-block: auto; display: grid; place-items: center; color: var(--text-secondary); }
+.settings-find > span { left: 11px; pointer-events: none; }
+.settings-find svg { width: 16px; height: 16px; }
+.settings-search { width: 100%; height: var(--control-md); border-radius: var(--radius-ms); border: 1px solid var(--border-subtle); background: var(--surface-base); padding: 0 36px 0 34px; outline: none; }
+.settings-search:focus { background: var(--surface-base); border-color: var(--primary-text); }
+/* WebKit의 기본 지우기와 키보드로도 누르는 지우기 버튼이 함께 나오지 않게 한다. */
+.settings-search::-webkit-search-cancel-button { display: none; }
+.settings-search:placeholder-shown + .settings-reset { display: none; }
+.settings-reset { right: 4px; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm); background: transparent; }
+.settings-reset:hover { color: var(--text-primary); background: var(--hover); }
+.settings-reset:active { background: var(--active); }
+.settings-reset:focus-visible { outline-offset: -2px; }
+@media (max-width: 960px) { .settings-find { max-width: none; } }
+.settings-search-empty { padding: 48px 16px; } /* 모양은 .empty */
+/* 검색 중 탭의 일치 수(settings.js markTabHits) — 일치 없는 탭은 흐리게 */
+.settings-tabs .seg .seg-count { margin-left: 4px; font-size: var(--fs-micro); font-variant-numeric: tabular-nums; color: var(--primary-text); font-weight: 700; }
+.settings-tabs .seg.no-hit { color: var(--text-tertiary); }
+.settings-tabs .seg.no-hit .seg-count { color: var(--text-tertiary); font-weight: 500; }
+/* 넓은 창 — 예전엔 860px 한 단에 왼쪽으로 쏠려 오른쪽이 비었다. 카드 두 단(단 최소 420px)이 들어가면 두 단으로 흘린다(위→아래, 왼쪽 단 먼저). */
+.settings-groups { columns: 2 420px; column-gap: var(--sp-lg); max-width: 1320px; }
+.settings-groups .settings-group { max-width: none; break-inside: avoid; -webkit-column-break-inside: avoid; }
+.settings-group :is(h2, h3) { display: flex; align-items: center; gap: 8px; }
+.adv-toggle { margin-left: auto; font-size: var(--fs-footnote); padding: 0 var(--sp-lg) 0 0; }
+.setting[hidden], .settings-group[hidden] { display: none; }
+/* 설정 › 정보 (settings-about.js) — 한 단. 머리말(아이콘·이름·버전·소개)은 가운데, 카드는 다른 탭과 같은 .settings-group,
+   맨 아래는 링크 띠. 단추가 여럿인 줄(업데이트 · 진단 보고서)은 좁으면 단추끼리 다음 줄로 넘긴다. */
+.settings-groups.about-tab { columns: auto; max-width: 860px; } /* 1440 폭에서 다른 탭의 카드 폭과 같다 */
+.about-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: var(--sp-sm) var(--sp-lg) var(--sp-xl); }
+.about-icon { margin-bottom: var(--sp-sm); }
+.about-name { margin: 0; font-size: var(--fs-headline); font-weight: 700; color: var(--text-primary); letter-spacing: -0.01em; }
+.about-version { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.about-tagline { margin: 0; font-size: var(--fs-footnote); color: var(--text-secondary); word-break: keep-all; }
+.settings-groups .setting-label { min-width: 0; }
+.setting-actions { flex-wrap: wrap; justify-content: flex-end; }
+.update-row .update-version { font-variant-numeric: tabular-nums; }
+.about-foot {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px var(--sp-md);
+  margin-bottom: var(--sp-xl); padding: 12px var(--sp-lg); border-radius: var(--radius-xl);
+  background: var(--surface-base); border: 1px solid var(--border-subtle);
+}
+.about-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.about-link { border: 0; background: none; padding: 0; color: var(--primary-text); font-size: var(--fs-caption); font-weight: 600; border-radius: var(--radius-xs); cursor: pointer; }
+.about-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.about-link:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+.about-credit { font-size: var(--fs-footnote); color: var(--text-tertiary); word-break: keep-all; }
+.notes-sheet .update-notes { max-height: min(52vh, 420px); }
+.report-sheet { display: flex; flex-direction: column; gap: 8px; }
+/* 신호 진단이 켜져 있는 동안 — 상태 줄을 강조색과 점으로(꺼짐은 설명과 같은 회색) */
+.setting-label .shapes-status.on { color: var(--primary-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.shapes-status.on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.report-sheet p.report-note { font-size: var(--fs-footnote); word-break: keep-all; }
+.sheet .report-text {
+  width: 100%; min-height: 240px; max-height: 56vh; resize: vertical; padding: 10px 12px; white-space: pre; overflow: auto;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background: var(--surface-elevated); color: var(--text-primary);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.num-input, .text-input { height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background: var(--surface-base); padding: 0 10px; outline: none; }
+.num-input { width: 96px; text-align: right; }
+.text-input { width: 300px; max-width: 50%; }
+.num-input:focus, .text-input:focus { border-color: var(--primary-text); }
+
+/* ══ 설정 효과 (prefs-effects.js) ═════════════════════════════ */
+/* (감사 0406-C01) 가로 위치는 틀 안(양옆 8px)에서 묶음 반폭만큼 안쪽으로 자른다 — 넓은 화면에서 저장한 --alert-x 가
+   좁은 패인에서는 카드를 틀 밖으로 밀어 잘랐다. 반폭은 배율을 곱한 실제 폭(최대 틀 폭 - 16px)의 절반. */
+.stream-alerts { left: clamp(calc(8px + min(var(--alert-w) * var(--alert-scale, 1), 100% - 16px) / 2), calc(var(--alert-x, 0.5) * 100%), calc(100% - 8px - min(var(--alert-w) * var(--alert-scale, 1), 100% - 16px) / 2)); top: max(0px, min(calc(var(--alert-y, 0.08) * 100%), calc(100% - 8px - (var(--alert-n, 1) * (var(--alert-h) + 8px) - 8px) * var(--alert-scale, 1)))); transform: translateX(-50%) scale(var(--alert-scale, 1)); transform-origin: top center; }
+/* [54차 B] 위 top — 저장한 세로 위치는 선호 자리로 두고, 카드가 쌓여 묶음이 길어지면(--alert-n, donations.js) 아래가 틀(아래 8px) 밖으로
+   나가지 않게 올린다. 예전엔 카드 한 장으로 저장한 60% 자리에서 둘째·셋째 카드가 패인 아래로 잘린 채 표시 시간이 흘렀다. */
+/* 모션 — 절약은 애니메이션을 끄고, 풍부는 화면 전환에 페이드를 준다 (DSN-02) */
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+/* WebKit에서 0.01ms 전환도 이전 테마 글자색이 남을 수 있어 전환만 0으로 둔다. 애니메이션 종료 이벤트는 유지한다.
+   시스템 '동작 줄이기'도 앱 '절약'과 같게 — JS(motion.js motionReduced)는 둘 다 줄인 것으로 보는데 CSS 는 설정 값만 봐, 토스트·시트·
+   팝오버·팔레트·격자 등장 같은 CSS 애니메이션이 그대로 돌았다. 규칙마다 둔 예외(@media 와 [data-motion="reduced"] 짝)는 그대로 쓴다. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+/* 콤팩트 (DSN-03) */
+:root.compact { --sp-lg: 12px; --sp-xl: 18px; --sp-xxl: 24px; --fs-body: 13px; --fs-title: 22px; }
+:root.compact .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+:root.compact .nav-item { height: 32px; }
+:root.compact .card-title { font-size: var(--fs-caption); }
+:root.compact .home { gap: 24px; }
+
+/* ══ 플레이어 고급 패널 (player-panel.js) ═════════════════════ */
+.player-panel {
+  position: absolute; right: 12px; bottom: 12px; z-index: 6; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 24px);
+  overflow-y: auto; padding: 10px; border-radius: var(--radius-lg); background: var(--surface-popover); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg);
+}
+.player-panel[hidden] { display: none; }
+.pp-head { margin-bottom: 8px; }
+.pp-body { display: flex; flex-direction: column; gap: 4px; }
+.pp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; font-size: var(--fs-caption); }
+.pp-row.slider input { flex: 1; }
+.pp-row.slider > span { width: 56px; flex: none; }
+.pp-row.slider output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.pp-note { color: var(--text-tertiary); font-size: var(--fs-footnote); padding: 0 4px 6px; }
+.pp-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px; }
+.pp-tools [data-tool="record"] { display: inline-flex; align-items: center; gap: 6px; }
+.eq-bands { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 6px 0; }
+.eq-band { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--fs-micro); color: var(--text-tertiary); }
+.eq-band input { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 110px; accent-color: var(--primary); }
+.eq-band output { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.rec-btn .rec-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; display: block; }
+.rec-btn.recording { color: var(--live); }
+.rec-btn.recording .rec-dot { background: var(--live); border-color: var(--live); animation: live-pulse 1.2s ease-in-out infinite; }
+.pp-note.warn { color: var(--warning); }
+.pp-row.disabled { opacity: 0.5; }
+
+/* ══ 시청 화면 부가 (viewer-extras.js) ═════════════════════════ */
+.viewer-rail { display: flex; gap: 6px; flex: none; min-width: 0; padding: 2px; }
+.viewer-rail::-webkit-scrollbar { display: none; }
+.rail-item { flex: none; border: 0; padding: 2px; border-radius: 50%; background: conic-gradient(from 210deg, var(--primary), var(--accent-cyan), var(--primary)); cursor: pointer; transition: transform 0.15s var(--ease-out); }
+.rail-item:hover { transform: scale(1.08); }
+.rail-item .avatar { width: 28px; height: 28px; border: 2px solid var(--surface-base); display: grid; place-items: center; font-size: var(--fs-tiny); }
+#ctl-chatmode.active { color: var(--primary-text); }
+/* 오버레이: 채팅이 영상 위에 반투명으로 뜬다 */
+.viewer.chat-mode-overlay .chat-splitter, .viewer.chat-mode-hidden .chat-splitter, .viewer.chat-mode-hidden .chat-reopen { display: none !important; }
+.viewer.chat-mode-hidden .chat { display: none; }
+/* 위치 — .viewer 기준이라 머리줄 높이(--viewer-head-h, viewer-extras.js 가 잰다)에 영상 위쪽 버튼 줄(약 62px)을 더한 곳부터.
+   예전 top: 74px 는 영상 위 20px 지점이라 stage-top 의 닫기·채팅 방식 버튼을 덮었다(DZ-3).
+   폭·테두리는 단독 무대(.ml-body.chat-overlay)와 같게 — 기본 320, 선 대신 그림자(DS-8). */
+.viewer { --viewer-head-h: 55px; }
+.viewer.chat-mode-overlay .chat {
+  position: absolute; right: 16px; top: calc(var(--viewer-head-h) + 62px); bottom: 60px; z-index: 6; width: var(--overlay-w, 320px) !important;
+  border-radius: var(--radius-lg); border: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); overflow: hidden;
+  /* 흐림 없이 — 재생 중인 영상 위 흐림은 영상 프레임마다 다시 계산돼 GPU 를 늘 쓴다(GPU 최적화 2026-10-24) */
+  background: rgba(12, 13, 16, min(0.94, calc(var(--overlay-bg, 0.5) + 0.12))); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  --text-primary: #f4f5f7; --text-secondary: #d0d3d9; --text-tertiary: #a4a8b0; color: var(--text-primary);
+}
+.viewer.chat-mode-overlay .chat .chat-header, .viewer.chat-mode-overlay .chat .chat-input { background: transparent; border-color: rgba(255, 255, 255, 0.1); }
+.viewer.chat-mode-overlay .chat .chat-input input { background: rgba(0, 0, 0, 0.35); color: #fff; }
+/* 화질 메뉴가 열려 있는 동안은 아래 막대를 채팅보다 위로 — 메뉴가 오른쪽 위로 펼쳐져 채팅 밑에 깔렸다(DZ-3) */
+.viewer.chat-mode-overlay .player-stage:has(.quality-menu:not([hidden])) > .player-controls { z-index: 7; }
+.alert-ghost { border-style: dashed; }
+/* (감사 0308-C04) 위치 견본을 띄운 동안은 견본만 — 일반 카드 아래 붙은 견본이 틀 밖으로 잘렸다(donations.js preview). */
+.stream-alerts.previewing .stream-alert:not(.alert-ghost), .stream-alerts.previewing .stream-alert-more { display: none; }
+
+
+/* [69차] 도구 줄·간결 보기 자리(cards.js toolbarSkeleton·skeletonRows) — 그려질 도구 줄과 같은 높이 */
+.sk-toolbar .sk-pill { width: 112px; height: var(--control-md); border-radius: var(--radius-ms); }
+.sk-toolbar .sk-pill:first-child { width: 168px; }
+.sk-toolbar .sk-chips { flex-basis: 100%; }
+.sk-toolbar .sk-chip { width: 72px; height: var(--control-sm); border-radius: var(--radius-ms); }
+.dense-row.sk-row-line { min-height: 44px; display: flex; align-items: center; }
+.dense-row.sk-row-line .sk.line { width: 60%; margin: 0; }
+/* 도구 줄 자리 뒤의 '불러오는 중' 줄은 낭독에만 — 보이면 그만큼 격자가 받은 뒤 위로 뛰었다 */
+.sk-toolbar + .loading-row, .sk-toolbar + .follow-all > .loading-row { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── 라이브 메뉴 목록 (live.js) — 도구 줄 하나가 최근 시청·팔로잉·인기를 함께 거른다 ── */
+.live-tools { padding-top: var(--sp-sm); margin-bottom: var(--sp-xl); }
+.live-tools[hidden], .live-sec[hidden], .live-none[hidden] { display: none; }
+.live-tools[hidden] + .page-body { padding-top: var(--sp-lg); }   /* 도구 줄이 없을 때 첫 제목이 머리줄에 붙지 않게 */
+.live-tools .follow-find { flex: 1 1 180px; max-width: 280px; }
+.live-tools .list-count:empty + .freshness::before { content: none; }
+.live-tools .chips { min-height: var(--control-sm); }   /* 받기 전후로 칩 줄 높이가 같게 */
+.live-tools .sk-chip { width: 84px; }
+.live-sec:not([hidden]) ~ .live-sec { margin-top: var(--sp-xxl); }
+.live-sec .section-head { align-items: center; min-height: 28px; margin-bottom: var(--sp-md); }
+.live-sec .section-title { display: inline-flex; align-items: center; gap: var(--sp-sm); }
+.live-sec .section-title .count { margin: 0; vertical-align: 0; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.live-sec .section-title .count[hidden] { display: none; }
+.live-sec .see-all:hover svg { translate: 2px 0; }
+.live-sec .see-all svg { transition: translate var(--dur-2) var(--ease-out); }
+.live-foot:not(:empty) { display: flex; justify-content: center; margin-top: var(--sp-lg); }
+/* 최근 시청 6칸 — 폭에 따라 6·3·2칸이라 마지막 줄이 늘 찬다(예전엔 5칸 + 1칸으로 한 줄을 더 썼다) */
+.live-sec[data-live-sec="recent"] { container: live-recent / inline-size; }
+.live-sec .recent-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container live-recent (min-width: 560px) { .live-sec .recent-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container live-recent (min-width: 1040px) { .live-sec .recent-row { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container live-recent (min-width: 1040px) and (max-width: 1399px) { .live-sec .recent-cat { display: none; } }   /* 6칸이면 '마…'만 남는다 */
+.live-sec .recent-item:not(.is-live) .avatar { filter: grayscale(1); opacity: .6; }   /* 방송 중인 채널이 먼저 눈에 들게 — 글자는 흐리지 않는다 */
+.live-sec .recent-item:not(.is-live) .recent-play { background: var(--surface-elevated); color: var(--text-primary); box-shadow: 0 0 0 1px var(--border); }   /* 채널 화면으로 — 재생 단추처럼 보이지 않게 */
+.live-sec .recent-item:not(.is-live) .recent-play svg { margin-left: 0; }
+.live-recent-sk { flex: 1 0 146px; height: 52px; border-radius: var(--radius-lg); }
+.live-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm) var(--sp-md); }
+.live-notice > span { flex: 1 1 240px; }
+.live-none .error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-sm); margin-top: var(--sp-xs); }
+@media (prefers-reduced-motion: reduce) { .live-sec .see-all svg { transition: none; translate: none !important; } }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .live-sec .see-all svg { transition: none; translate: none !important; }
+}
+
+/* ══ 팔로잉 (pages-following.js) ══════════════════════════════
+   머리줄(보기 탭·요약 한 줄) → 도구 줄 → 거르기 칩 한 줄 → 목록 → 최신 커뮤니티 글. 폭은 본문(@container following)으로 가른다. */
+.page[data-page="following"] .page-body { container: following / inline-size; }
+.page[data-page="following"] .page-subtitle { font-variant-numeric: tabular-nums; }   /* 1분마다 바뀌는 숫자에 줄이 흔들리지 않게 */
+.follow-tabs[hidden] { display: none; }
+.follow-tabs .seg { padding-inline: 14px; }
+/* 아주 좁은 본문(화면 크기를 크게 키운 작은 창) — 홈처럼 보기 탭을 다음 줄로 내린다 */
+.page.w-lt670 > .page-header:has(> .follow-tabs:not([hidden])) { flex-wrap: wrap; row-gap: 10px; }
+.page.w-lt670 > .page-header > .follow-tabs { order: 1; flex: 1 1 100%; }
+.page.w-lt670 > .page-header > .follow-tabs .seg { flex: 1; justify-content: center; }
+
+/* 도구 줄 — 찾기 · 정렬 · 배치 · 상세 통계, 오른쪽 끝에 멀티라이브 */
+.list-toolbar.follow-tools > .chips { margin: -4px 0 -4px -4px; }   /* 초점 테두리 자리(안쪽 여백 4px)만큼 밖으로 — 오른쪽까지 빼면 본문이 옆으로 넘친다 */
+.follow-search { position: relative; display: flex; align-items: center; flex: 1 1 180px; min-width: 0; max-width: 340px; }
+.follow-search .follow-find { width: 100%; }
+.follow-search:has(.list-meta) .follow-find { padding-right: 52px; }
+.follow-search .list-meta { position: absolute; right: 12px; pointer-events: none; }
+.follow-tools .seg { white-space: nowrap; }
+.follow-views .seg { padding-inline: 9px; }
+.follow-views .seg svg { width: 16px; height: 18px; }
+.follow-tools [data-stats][aria-expanded="true"] { background-color: var(--primary-dim); border-color: transparent; color: var(--primary-text); }
+/* [메뉴 2차] 좁아 줄이 바뀌어도 '멀티라이브'는 오른쪽 끝 — 왼쪽 끝에 홀로 남아 수치처럼 읽혔다 */
+.follow-tools [data-queue-multi] { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; }
+.follow-tools [data-queue-multi] svg { width: 16px; height: 16px; }
+/* 상세 통계 — 한 줄로 두고, 넘치면 긴 채널 이름을 줄인다(바탕 .insight-rail 은 뒤에 읽히는 app-features.css 라 한 단계 더 좁혀 적는다) */
+.insight-rail.follow-details { flex-wrap: nowrap; margin-bottom: var(--sp-lg); }
+.follow-details .insight { flex: 0 1 auto; min-width: 0; padding-inline: var(--sp-md); white-space: nowrap; }
+.follow-details .insight:not(:last-child) { flex: none; }
+.follow-details .insight:first-child { padding-left: 0; }
+.follow-details .insight span { font-size: var(--fs-footnote); }
+.follow-details .insight strong { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+@container following (max-width: 519.98px) {
+  .follow-search { max-width: none; }
+  .follow-tools > .follow-sort { order: 1; flex: 1 1 100%; }   /* 정렬이 한 줄을 다 쓰니 통계 단추는 찾기 옆으로 */
+  .follow-sort .seg { flex: 1 1 auto; justify-content: center; padding-inline: 6px; }
+  .follow-tools > .chips { order: 2; }
+  .insight-rail.follow-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px var(--sp-md); }
+  .follow-details .insight { padding: 0; border: 0; }
+}
+
+/* ── 강조 보기 ── 격자와 같은 카드(cards.js liveCard)를 써서 보기를 바꾸는 동안에도 미리보기와 초점을 지킨다.
+   배치(data-shape: mosaic 두 칸×두 줄 + 나머지 · wide 한 줄 + 나머지 · pair 반반)와 폭마다의 칸 수(--cols-4·5·6)는 pages-following.js 가
+   방송 수로 정하고, 여기서는 폭에 맞는 것만 고른다. .has-lead 는 첫 칸이 큰 칸이라는 표시. 받기 전 자리(.sk-card)도 같은 크기를 쓴다.
+   그늘(.card-body)은 그림·미리보기 영상 위, 배지(z-index 2) 아래 — 위에 깔리면 경과 시간과 NEW 가 함께 어두워졌다. */
+.page[data-page="following"] .grid.follow-stage { gap: var(--sp-md); grid-template-columns: minmax(0, 1fr); }
+.follow-stage > .card, .follow-stage > .sk-card { --r: var(--radius-lg); width: 100%; min-width: 0; aspect-ratio: 16 / 9; max-height: 230px; border-radius: var(--r); }
+.has-lead > .card:first-child, .has-lead > .sk-card:first-child { --r: var(--radius-xl); --lead-h: clamp(230px, 32cqi, 320px); aspect-ratio: auto; max-height: none; min-height: var(--lead-h); }
+.follow-stage[data-shape="pair"] > .card { --r: var(--radius-xl); max-height: 300px; }
+.follow-stage > .sk-card .thumb-sk { flex: 1; aspect-ratio: auto; border-radius: inherit; }
+.follow-stage > .sk-card .line { display: none; }
+
+.follow-stage > .card {
+  --text-primary: #f4f5f7; --text-secondary: #d3d6db; --text-tertiary: #d3d6db;   /* 그림 위 글자 — 테마와 상관없이 밝게(홈 무대와 같은 값) */
+  isolation: isolate; color: var(--text-primary); background: #17191c;
+  overflow: hidden; box-shadow: 0 0 0 1px var(--border-subtle);   /* 둥근 모서리는 여기서 한 번만 자른다 — 그림과 그늘을 따로 자르면 그 사이로 밝은 그림이 실선처럼 비쳤다 */
+}
+.follow-stage > .card:hover { box-shadow: 0 0 0 2px var(--primary-ring); }
+.follow-stage > .card > .thumb, .follow-stage > .card > .card-body { --primary-text: var(--media-accent); }   /* 그림 위 단추(아바타·+)의 초점 테두리 — 라이트의 짙은 초록은 그늘에 묻힌다. 카드 자신의 테두리는 페이지 바탕에 그리니 그대로 둔다 */
+.follow-stage > .card .thumb {
+  position: absolute; inset: 0; height: 100%; aspect-ratio: auto; box-shadow: none; background: linear-gradient(135deg, #2a2d32, #17191c);
+  border-radius: 0 0 calc(var(--r) + 3px) calc(var(--r) + 3px);   /* 아래 모서리는 카드보다 더 둥글게 — 같은 호로 겹치면 밝은 그림이 그늘 밖으로 가늘게 비쳤다 */
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; padding: 9px 40px 0 9px;   /* 배지는 줄지어 선다 — 오른쪽은 + 자리 */
+}
+.follow-stage > .card:hover .thumb { box-shadow: none; }
+.follow-stage > .card .thumb > img { position: absolute; inset: 0; }
+.follow-stage .thumb > .badge-live { display: none; }   /* 모두 방송 중 — 시청자 수의 빨간 점이 대신한다 */
+.follow-stage .thumb > .badge-viewers, .follow-stage .thumb > .badge-uptime, .follow-stage .thumb > .badge-new, .follow-stage .thumb > .badge-adult { position: static; font-size: var(--badge-fs, var(--fs-tiny)); line-height: var(--badge-lh, 16px); padding: var(--badge-pad, 1px 6px); border-radius: var(--radius-xs); }
+.follow-stage .thumb > .badge-viewers { order: 1; }
+.follow-stage .thumb > .badge-uptime { order: 2; color: #fff; }
+.follow-stage .thumb > .badge-new { order: 3; }
+.follow-stage .thumb > .badge-adult { order: 4; }
+.follow-stage > .card .thumb::before { z-index: 2; }   /* 재생 표시도 그늘 위로 */
+.follow-stage > .card .card-body {
+  position: absolute; inset: -1px; z-index: 1; align-items: flex-end; gap: 9px; padding: 12px; pointer-events: none;   /* 1px 크게 — 반 픽셀에 걸리면 밝은 그림이 가장자리에 실선처럼 비쳤다 */
+  background: linear-gradient(to top, rgba(8, 9, 11, .92) 0, rgba(8, 9, 11, .8) 34px, rgba(8, 9, 11, .6) 58px, rgba(8, 9, 11, .24) 80px, transparent 104px);
+}
+.follow-stage > .card .card-avatar { align-self: flex-end; pointer-events: auto; }
+.follow-stage > .card .avatar { width: 32px; height: 32px; }
+.follow-stage > .card .card-title { font-weight: 650; -webkit-line-clamp: 1; word-break: keep-all; overflow-wrap: anywhere; }
+.follow-stage > .card .card-meta { margin-top: 1px; }
+
+/* 큰 칸 */
+.has-lead > .card:first-child .thumb { --badge-fs: var(--fs-footnote); --badge-lh: 18px; --badge-pad: 2px 8px; gap: 6px; padding: 14px 52px 0 14px; }
+.has-lead > .card:first-child .card-ml-add { top: 12px; right: 12px; }
+.has-lead > .card:first-child .card-body {
+  gap: 14px; padding: clamp(16px, 2.6cqi, 24px);
+  background:
+    linear-gradient(to top, rgba(8, 9, 11, .92) 0, rgba(8, 9, 11, .8) 70px, rgba(8, 9, 11, .62) 112px, rgba(8, 9, 11, .3) 150px, rgba(8, 9, 11, .08) 190px, transparent 220px),
+    linear-gradient(to right, rgba(8, 9, 11, .3), transparent 60%);
+}
+.has-lead > .card:first-child .avatar { width: 44px; height: 44px; }
+.has-lead > .card:first-child .card-title { font-size: clamp(var(--fs-headline), 2.6cqi, var(--fs-title)); font-weight: 740; letter-spacing: -.6px; line-height: 1.24; -webkit-line-clamp: 2; text-wrap: balance; }
+.has-lead > .card:first-child .card-meta { margin-top: 5px; font-size: var(--fs-body); }
+/* 재생 표시는 오른쪽 아래 하나만 — 호버하면 가운데 것까지 두 개가 겹쳐 떴다 */
+.has-lead > .card:first-child .thumb::before { display: none; }
+.has-lead > .card:first-child .thumb:not(.preview-loading)::after { background: none; }
+.has-lead > .card:first-child .card-body::after {
+  content: ''; flex: none; margin-left: auto; width: 42px; height: 42px; border-radius: 50%; transition: background-color var(--dur-2) var(--ease-out);
+  background: var(--media-on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2303140d' d='M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z'/%3E%3C/svg%3E") center / 22px no-repeat;
+}
+.has-lead > .card:first-child:is(:hover, :focus-within) .card-body::after { background-color: var(--primary); }
+/* 반반 — 그림이 큰 만큼 글자와 그늘도 키운다 */
+.follow-stage[data-shape="pair"] > .card .avatar { width: 40px; height: 40px; }
+.follow-stage[data-shape="pair"] > .card .card-title { font-size: var(--fs-subhead); -webkit-line-clamp: 2; }
+.follow-stage[data-shape="pair"] > .card .card-body {
+  gap: 12px; padding: 16px;
+  background: linear-gradient(to top, rgba(8, 9, 11, .92) 0, rgba(8, 9, 11, .8) 56px, rgba(8, 9, 11, .62) 88px, rgba(8, 9, 11, .26) 118px, transparent 150px);
+}
+
+@container following (min-width: 456px) {
+  .page[data-page="following"] .grid.follow-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .has-lead > .card:first-child, .has-lead > .sk-card:first-child { grid-column: 1 / -1; }
+}
+@container following (min-width: 610px) {
+  .page[data-page="following"] .grid.follow-stage.has-lead { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .follow-stage[data-shape="mosaic"] > .card:first-child, .follow-stage[data-shape="mosaic"] > .sk-card:first-child { grid-column: span 2; grid-row: span 2; min-height: 0; }
+  /* 한 줄을 다 쓰는 큰 칸 — 그림을 길게 자르는 대신 오른쪽에 16:9 로 두고 글자가 왼쪽 면을 쓴다(홈의 하나뿐인 칸과 같다). --art 는 그 그림의 폭. */
+  .follow-stage[data-shape="wide"] > .card:first-child { --art: calc(var(--lead-h) * 16 / 9); height: var(--lead-h); }
+  .follow-stage[data-shape="wide"] > .card:first-child .thumb { background: none; border-radius: 0; }   /* 그림이 놓인 오른쪽 아래에는 그늘이 없다 */
+  .follow-stage[data-shape="wide"] > .card:first-child .thumb > img, .follow-stage[data-shape="wide"] > .card:first-child .thumb-preview { left: auto; width: var(--art); }
+  .follow-stage[data-shape="wide"] > .card:first-child .card-body {
+    padding-right: calc(var(--art) * .56);   /* 글자는 그늘이 짙은 데까지만 */
+    background: linear-gradient(to right, #17191c calc(100% - var(--art)), rgba(23, 25, 28, .96) calc(100% - var(--art) * .88), rgba(23, 25, 28, .86) calc(100% - var(--art) * .74), rgba(23, 25, 28, .68) calc(100% - var(--art) * .6), rgba(23, 25, 28, .42) calc(100% - var(--art) * .44), rgba(23, 25, 28, .18) calc(100% - var(--art) * .28), transparent calc(100% - var(--art) * .1));
+  }
+  .follow-stage[data-shape="wide"] > .card:first-child .card-body::after { position: absolute; right: 20px; bottom: 21px; }
+}
+@container following (min-width: 1000px) { .page[data-page="following"] .follow-stage[data-shape="mosaic"].has-lead { grid-template-columns: repeat(var(--cols-4, 4), minmax(0, 1fr)); } }
+@container following (min-width: 1360px) { .page[data-page="following"] .follow-stage[data-shape="mosaic"].has-lead { grid-template-columns: repeat(var(--cols-5, 5), minmax(0, 1fr)); } }
+@container following (min-width: 1720px) { .page[data-page="following"] .follow-stage[data-shape="mosaic"].has-lead { grid-template-columns: repeat(var(--cols-6, 6), minmax(0, 1fr)); } }
+
+/* ── 간결 보기 ── 한 줄에 채널 하나. 경과와 시청자는 폭을 정해 줄마다 같은 자리에 선다. */
+.page-body > .dense-list { padding: 5px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-base); }
+.live-dense { grid-template-columns: auto minmax(0, 176px) minmax(0, 1fr) 72px 66px; gap: 0 var(--sp-md); padding: 6px 10px; }
+.live-dense:hover { background: var(--hover); }
+.live-dense .avatar { width: 28px; height: 28px; }
+.dense-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dense-name b { min-width: 0; font-weight: 650; }
+.dense-name .vbadge { margin: 0; }
+/* [76차] 간결 보기의 NEW — 격자처럼 썸네일 위가 아니라 이름 옆 글줄에 */
+.dense-name .badge-new { position: static; flex: none; font-size: var(--fs-micro); line-height: 1.3; }
+.dense-title { min-width: 0; color: var(--text-secondary); font-size: var(--fs-caption); }
+.dense-cat { min-width: 0; color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.dense-name > .dense-cat { flex: 0 999 auto; min-width: 3.2em; }   /* 자리가 모자라면 분야부터 줄이고(세 글자쯤까지), 그래도 모자랄 때만 이름을 줄인다 */
+.live-dense .dense-cat { display: none; }
+.dense-uptime { color: var(--text-tertiary); font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dense-viewers { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--text-secondary); font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; }
+@container following (min-width: 820px) {
+  .live-dense { grid-template-columns: auto minmax(0, 200px) minmax(0, 1fr) minmax(0, 132px) 76px 70px; }
+  .live-dense .dense-cat { display: block; }
+}
+@container following (max-width: 519.98px) {
+  .live-dense { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 1px; padding-block: 8px; }
+  .live-dense .card-avatar { grid-row: 1 / 3; }
+  .live-dense .dense-title { grid-area: 2 / 2; }
+  .live-dense .dense-viewers { grid-area: 1 / 3; }
+  .live-dense .dense-uptime { grid-area: 2 / 3; }
+}
+
+/* ── 전체 채널 ── 이름·상태 / 방송 제목(꺼져 있으면 마지막 방송) / 팔로우 기간·팔로워. 부가 정보는 보일 때 채워지니 자리를 먼저 잡아 둔다. */
+.follow-all .dense-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-sm); }
+.follow-row {
+  grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px var(--sp-md); padding: 11px 14px; border-radius: var(--radius-md);
+  background: var(--surface-base); border: 1px solid var(--border-subtle);
+}
+.follow-row:hover { background: var(--surface-elevated); border-color: var(--border); }
+.follow-row .card-avatar { grid-row: 1 / 4; }
+.follow-row .avatar { width: 40px; height: 40px; }
+/* 방송 중 고리 — 홈·사이드바·검색 채널 줄과 같은 빨강. 꺼진 채널은 아바타만 가라앉혀 방송 중인 채널이 먼저 눈에 든다(글자는 흐리지 않는다). */
+.follow-row[data-live="1"] .avatar { box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 4px var(--live); }
+.follow-row[data-live="1"]:hover .avatar { box-shadow: 0 0 0 2px var(--surface-elevated), 0 0 0 4px var(--live); }
+.follow-row[data-live="1"] .card-avatar:hover .avatar { box-shadow: 0 0 0 2px var(--surface-elevated), 0 0 0 4px var(--primary); }
+.follow-row[data-live="0"] .avatar { opacity: .6; }
+.follow-row .dense-name { min-height: 20px; }
+.fx-notify { display: inline-flex; flex: none; }
+.fx-bell { width: 13px; height: 13px; color: var(--warning); }
+.follow-row .dense-title { grid-area: 2 / 2 / auto / -1; min-height: 19px; line-height: 19px; }
+.dense-title.fx-last { color: var(--text-tertiary); }
+.dense-title.fx-last:empty::before { content: "오프라인"; }
+.follow-meta { grid-area: 3 / 2 / auto / -1; display: flex; min-width: 0; min-height: 17px; line-height: 17px; color: var(--text-tertiary); font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fx-since + .fx-followers:not(:empty)::before { content: "·"; margin: 0 6px; }
+/* 받기 전 자리 — 그려질 카드·줄과 같은 높이 */
+.follow-all .sk-row-line { min-height: 81px; gap: var(--sp-md); padding: 0 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-base); }
+.follow-all .sk-row-line::before { content: ""; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-elevated); }
+.follow-all .sk-row-line .sk.line { width: 48%; }
+.page-body > .dense-list .sk-row-line { min-height: 40px; padding-inline: 10px; }
+
+/* ── 최신 커뮤니티 글 ── 채널마다 하나 */
+.follow-posts { margin-block: var(--sp-xxl) var(--sp-lg); }
+.fp-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--sp-sm); margin-bottom: 14px; }
+.fp-bar h2 { margin: 0; font-size: var(--fs-headline); font-weight: 680; letter-spacing: -.4px; }
+.fp-bar span { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.fp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--sp-md); }
+.follow-post {
+  display: grid; grid-template-rows: auto 1fr auto; gap: 10px; min-width: 0; padding: 14px; text-align: left; white-space: normal; cursor: pointer;
+  color: var(--text-primary); background: var(--surface-base); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  transition: background-color var(--dur-2, .16s) var(--ease-out), border-color var(--dur-2, .16s) var(--ease-out);
+}
+.follow-post:hover { background: var(--surface-elevated); border-color: var(--border); }
+.fp-head, .fp-foot { display: flex; align-items: center; gap: var(--sp-sm); min-width: 0; }
+.fp-head .avatar { width: 28px; height: 28px; }
+.fp-head b { font-size: var(--fs-caption); font-weight: 650; }
+.fp-head time, .fp-open { margin-left: auto; white-space: nowrap; }
+.fp-head time, .fp-foot, .fp-status { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.fp-preview { display: flex; justify-content: space-between; gap: var(--sp-md); min-width: 0; }
+.fp-preview span {
+  font-size: var(--fs-body); line-height: 22px; white-space: pre-line; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-height: 66px;
+}
+.fp-preview img { width: 66px; height: 66px; object-fit: cover; border-radius: var(--radius-ms); flex: none; }
+.fp-open { display: inline-flex; color: var(--text-tertiary); }
+.fp-open svg { width: 14px; height: 14px; }
+.follow-post:is(:hover, :focus-visible) .fp-open { color: var(--primary-text); }
+.fp-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm) var(--sp-md); }
+.fp-grid:not(:empty) + .fp-note:has(> :is(.fp-status:not(:empty), .btn:not([hidden]))) { margin-top: var(--sp-md); }
+.follow-posts > .btn:not([hidden]) { display: flex; margin: var(--sp-lg) auto 0; }
+
+/* 고대비(Windows 고대비 테마) — 그림 위 글자는 그늘과 함께 그대로 두고, 그림자로 그린 고리는 테두리로 */
+@media (forced-colors: active) {
+  .follow-stage > .card { forced-color-adjust: none; }
+  .follow-stage > .card:hover { outline: 2px solid Highlight; }
+  .follow-row[data-live="1"] .avatar { outline: 2px solid Highlight; outline-offset: 2px; }
+  .follow-row:hover, .follow-post:hover { border-color: Highlight; }
+}

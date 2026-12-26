@@ -1,0 +1,138 @@
+//! 창이 다른 페이지로 옮겨 가는 것을 막는다 — 앱 화면이 있던 창에 남의 사이트가 뜨지 않게.
+//!
+//! 앱 창에는 주소 표시줄이 없어, 창이 통째로 바깥 사이트로 바뀌면 사용자는 그것이 앱 화면이 아닌 줄 알 길이 없다(로그인 화면을
+//! 흉내 내기 좋다). 스트리머가 쓴 링크의 기본 우클릭 메뉴 '링크 열기'나 끼워 넣어진 HTML 하나로도 그렇게 될 수 있었다. 바깥 링크는
+//! 늘 기본 브라우저로 연다([`crate::commands::content::open_external`]).
+//!
+//! - 앱 창(메인·보조·메뉴 막대): 앱 화면과 빈 문서, 그리고 네이버 계열만. 네이버를 여는 까닭은 치지직 클립 임베드(iframe)다 —
+//!   macOS 의 웹뷰는 iframe 이 옮겨 갈 때도 같은 판정을 부르고, 그것이 창 전체인지 iframe 인지는 알려 주지 않는다.
+//! - 로그인·결제 창: 본인 확인·카드사처럼 여러 사이트를 오가므로 바깥 이동은 막지 않는다(결제 창은 제 규칙이 따로 있다).
+//! - 모든 창: 앱 안쪽 스킴(`cvimg:`·`ipc:`)이 창의 문서가 되는 것은 막는다. Tauri 는 등록된 스킴의 문서를 앱 화면과 같은 '로컬'로
+//!   보아 앱 명령을 모두 부르게 해 준다 — 이미지 캐시가 내준 문서(SVG)가 창에 뜨면 안 된다.
+
+use tauri::Runtime;
+use tauri::plugin::{Builder, TauriPlugin};
+use url::Url;
+
+/// 바깥 사이트를 오가는 창 — 앱 화면이 아니다.
+const EXTERNAL_WINDOWS: [&str; 2] = [crate::login::LOGIN_WINDOW, crate::payment::PAYMENT_WINDOW];
+
+/// 네이버 계열 — 클립 임베드와 그 안의 프레임.
+const EMBED_DOMAINS: [&str; 3] = ["naver.com", "naver.net", "pstatic.net"];
+
+fn in_domain(host: &str, domain: &str) -> bool {
+    host == domain
+        || host
+            .strip_suffix(domain)
+            .is_some_and(|head| head.ends_with('.'))
+}
+
+/// 앱 안쪽 스킴의 주소인가 — Windows 는 `http://<스킴>.localhost` 꼴이다.
+fn is_internal_resource(url: &Url) -> bool {
+    matches!(url.scheme(), "cvimg" | "ipc")
+        || matches!(url.host_str(), Some("cvimg.localhost" | "ipc.localhost"))
+}
+
+/// 앱 화면(`app-ui`)의 주소인가. `dev` 면 `cargo tauri dev` 가 띄운 로컬 서버도.
+fn is_app_page(url: &Url, dev: bool) -> bool {
+    match (url.scheme(), url.host_str()) {
+        ("tauri", Some("localhost")) => true,
+        ("http" | "https", Some("tauri.localhost")) => true,
+        ("http", Some("localhost" | "127.0.0.1")) => dev,
+        _ => false,
+    }
+}
+
+/// `label` 창이 `url` 로 옮겨 가도 되는가. 순수 함수.
+pub fn allows(label: &str, url: &Url, dev: bool) -> bool {
+    if is_internal_resource(url) {
+        return false;
+    }
+    if EXTERNAL_WINDOWS.contains(&label) || is_app_page(url, dev) || url.scheme() == "about" {
+        return true;
+    }
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|host| EMBED_DOMAINS.iter().any(|d| in_domain(host, d)))
+}
+
+/// 모든 창에 거는 플러그인.
+pub fn init<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("nav-guard")
+        .on_navigation(|webview, url| {
+            let ok = allows(webview.label(), url, cfg!(debug_assertions));
+            if !ok {
+                // 주소의 경로·질의에는 개인 값이 있을 수 있어 스킴과 호스트만 남긴다
+                tracing::warn!(
+                    window = webview.label(),
+                    scheme = url.scheme(),
+                    host = url.host_str().unwrap_or(""),
+                    "창 이동을 막았습니다"
+                );
+            }
+            ok
+        })
+        .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ok(label: &str, url: &str) -> bool {
+        allows(label, &Url::parse(url).unwrap(), false)
+    }
+
+    #[test]
+    fn app_windows_stay_on_the_app() {
+        for label in ["main", "player-1", "chat", "stats", "menubar"] {
+            for url in [
+                "tauri://localhost/index.html",
+                "tauri://localhost/player/player.html",
+                "http://tauri.localhost/index.html?w=chat",
+                "about:blank",
+                "about:srcdoc",
+                "https://chzzk.naver.com/embed/clip/abc?autoplay=1",
+                "https://ssl.pstatic.net/x",
+            ] {
+                assert!(ok(label, url), "{label} {url}");
+            }
+            for url in [
+                "https://evil.example/login",
+                "http://chzzk.naver.com/",
+                "https://naver.com.evil.example/",
+                "https://evilnaver.com/",
+                "http://localhost:1430/",
+                "file:///etc/hosts",
+                "data:text/html,x",
+                "https://localhost/",
+            ] {
+                assert!(!ok(label, url), "{label} {url}");
+            }
+        }
+        assert!(allows(
+            "main",
+            &Url::parse("http://127.0.0.1:1430/").unwrap(),
+            true
+        ));
+    }
+
+    #[test]
+    fn login_and_payment_windows_browse_but_never_open_internal_documents() {
+        for label in EXTERNAL_WINDOWS {
+            assert!(ok(label, "https://nid.naver.com/nidlogin.login"));
+            assert!(ok(label, "https://card.example/auth"));
+        }
+        for label in ["main", "login", "payment", "chat"] {
+            for url in [
+                "cvimg://localhost/static%2Fhttps%3A%2F%2Fx.pstatic.net%2Fa.svg",
+                "http://cvimg.localhost/static%2Fhttps%3A%2F%2Fx.pstatic.net%2Fa.svg",
+                "ipc://localhost/x",
+                "http://ipc.localhost/x",
+            ] {
+                assert!(!ok(label, url), "{label} {url}");
+            }
+        }
+    }
+}

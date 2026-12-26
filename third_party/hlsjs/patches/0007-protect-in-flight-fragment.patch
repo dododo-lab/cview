@@ -1,0 +1,87 @@
+diff --git a/src/config.ts b/src/config.ts
+index 043378b..0c98c9a 100644
+--- a/src/config.ts
++++ b/src/config.ts
+@@ -282,6 +282,12 @@ export type StreamControllerConfig = {
+    * 파트가 남아 있으면 그 파트를 받는다. 끄면(기본) 업스트림과 같다.
+    */
+   loadUnbufferedTailParts?: boolean;
++  /**
++   * CView 수정(0007): 버퍼 일부를 비운 뒤(BUFFER_FLUSHED) 축출 감지가 지금 받거나 해석 중인 조각(fragCurrent)의 추적 항목을 지우지
++   * 않게 한다. 파트로 받는 조각은 버퍼에 붙기 전까지 `loaded: null, buffered: false` 로 등록돼, 뒤 버퍼 정리가 transmux 완료와 flush
++   * 사이에 끝나면 그 조각의 elementaryStreams 가 지워져 정상 파트가 "Found no media" → GAP 으로 버려졌다. 끄면(기본) 업스트림과 같다.
++   */
++  protectInFlightFragment?: boolean;
+   maxMaxBufferLength: number;
+   startFragPrefetch: boolean;
+   testBandwidth: boolean;
+@@ -495,6 +501,7 @@ export const hlsDefaultConfig: HlsConfig = {
+   maxBufferSize: 60 * 1000 * 1000, // used by stream-controller
+   maxFragLookUpTolerance: 0.25, // used by stream-controller
+   loadUnbufferedTailParts: false, // CView 수정(0005): used by base-stream-controller, stream-controller
++  protectInFlightFragment: false, // CView 수정(0007): used by base-stream-controller
+   maxBufferHole: 0.1, // used by stream-controller and gap-controller
+   detectStallWithCurrentTimeMs: 1250, // used by gap-controller
+   highBufferWatchdogPeriod: 2, // used by gap-controller
+diff --git a/src/controller/base-stream-controller.ts b/src/controller/base-stream-controller.ts
+index 7baa6fd..fb98df0 100644
+--- a/src/controller/base-stream-controller.ts
++++ b/src/controller/base-stream-controller.ts
+@@ -1,4 +1,5 @@
+ // CView 수정(0005): 버퍼 판정 여유 안쪽의 받지 않은 파트를 반복 로드로 보지 않는다(hasUnbufferedTailPart).
++// CView 수정(0007): 버퍼 정리 뒤 축출 감지가 받거나 해석 중인 조각을 지우지 않는다(afterBufferFlushed, protectInFlightFragment).
+ import { SOURCE_BUFFER_ERROR_NAME } from './buffer-controller';
+ import { ErrorActionFlags, NetworkErrorAction } from './error-controller';
+ import {
+@@ -2427,10 +2428,23 @@ export default class BaseStreamController
+     // After successful buffer flushing, filter flushed fragments from bufferedFrags use mediaBuffered instead of media
+     // (so that we will check against video.buffered ranges in case of alt audio track)
+     const bufferedTimeRanges = BufferHelper.getBuffered(media);
++    // CView 수정(0007): 받거나 해석 중인 조각은 아직 버퍼에 없어 축출 대상이 아니다. 지우면 elementaryStreams 까지 비워져
++    // transmux 완료와 flush 사이에 끼었을 때 정상 파트가 "Found no media" 로 버려진다.
++    const inFlight =
++      this.config.protectInFlightFragment &&
++      (this.state === State.FRAG_LOADING ||
++        this.state === State.PARSING ||
++        this.state === State.PARSED)
++        ? this.fragCurrent
++        : null;
+     this.fragmentTracker.detectEvictedFragments(
+       bufferType,
+       bufferedTimeRanges,
+       this.playlistType,
++      undefined,
++      undefined,
++      undefined,
++      inFlight,
+     );
+     if (this.state === State.ENDED) {
+       this.resetLoadingState();
+diff --git a/src/controller/fragment-tracker.ts b/src/controller/fragment-tracker.ts
+index 2a7575e..a82d09b 100644
+--- a/src/controller/fragment-tracker.ts
++++ b/src/controller/fragment-tracker.ts
+@@ -1,3 +1,4 @@
++// CView 수정(0007): detectEvictedFragments 가 넘겨받은 받거나 해석 중인 조각(keepFrag)의 미버퍼 항목은 지우지 않는다.
+ import { Events } from '../events';
+ import {
+   type Fragment,
+@@ -158,6 +159,7 @@ export class FragmentTracker implements ComponentAPI {
+     appendedFrag?: MediaFragment | null,
+     appendedPart?: Part | null,
+     removeAppending?: boolean,
++    keepFrag?: Fragment | null, // CView 수정(0007)
+   ) {
+     if (this.timeRanges) {
+       this.timeRanges[elementaryStream] = timeRange;
+@@ -178,6 +180,10 @@ export class FragmentTracker implements ComponentAPI {
+         !fragmentEntity.buffered &&
+         (!fragmentEntity.loaded || removeAppending)
+       ) {
++        // CView 수정(0007): 재생목록 갱신으로 조각 객체가 바뀌어도 같은 조각이면(키 비교) 남긴다.
++        if (keepFrag && getFragmentKey(keepFrag) === key) {
++          return;
++        }
+         if (frag.type === playlistType) {
+           this.removeFragment(frag);
+         }

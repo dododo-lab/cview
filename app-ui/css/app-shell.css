@@ -1,0 +1,603 @@
+/* 사이드바·본문·라이브 격자·목록·상태·검색·설정·시청·채팅·토스트 기본 — app.css 에서 나눈 묶음(2/15). 앞 파일 다음 순서로 읽혀야 같은 캐스케이드다(index.html·menubar.html). */
+
+/* ── 사이드바 ─────────────────────────────── */
+.sidebar {
+  width: var(--sidebar-width);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border-subtle);
+  padding: 14px 12px 12px;
+  /* 가로는 자르고(접히는 동안 라벨), 세로는 낮은 창에서 칸을 찌그러뜨리는 대신 스크롤로 넘긴다 */
+  overflow: hidden auto;
+  scrollbar-width: none;
+  /* 접기·펼치기 — 너비와 안쪽 위치(패딩·높이)를 같은 곡선으로 함께 움직인다. 아래 "접힌 사이드바" 참고. */
+  /* 스르륵 — 처음부터 확 튀어 나가지 않고 부드럽게 출발해 길게 감속하는 곡선(--ease-emph 는 첫 80ms 에 대부분 움직여 툭 끊겨 보였다) */
+  --sb-dur: 0.34s;
+  --sb-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --sb-rail: 59px; /* 접힌 레일의 안쪽 폭(88 − 패딩 14 ×2 − 테두리 1) — 레일 가운데 = 이 값의 절반 */
+  transition: width var(--sb-dur) var(--sb-ease), padding var(--sb-dur) var(--sb-ease);
+}
+/* 로고 줄 — 접기 버튼은 절대 위치라 펼침(오른쪽 끝 가로)↔접힘(로고 아래 세로)을 미끄러지듯 오간다 */
+.brand-row {
+  position: relative; flex: none; display: flex; align-items: flex-start; height: 36px; margin-bottom: 10px; padding-left: 6px;
+  transition: height var(--sb-dur) var(--sb-ease), padding var(--sb-dur) var(--sb-ease), margin var(--sb-dur) var(--sb-ease);
+}
+.brand-row > .icon-btn {
+  position: absolute; top: 7px; /* (줄 높이 44 − 30) / 2 — 아래 "사이드바 브랜드" */
+  transition: left var(--sb-dur) var(--sb-ease), top var(--sb-dur) var(--sb-ease), background 0.16s var(--ease-out), color 0.16s var(--ease-out),
+    box-shadow 0.16s var(--ease-out), scale 0.32s var(--ease-spring);
+}
+.sidebar::-webkit-scrollbar { display: none; }
+.brand-row > .sidebar-toggle { left: calc(100% - 30px); }
+.brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin-top: 4px; font-weight: 800; font-size: var(--fs-subhead); letter-spacing: -0.3px; transition: margin var(--sb-dur) var(--sb-ease); }
+.brand-mark {
+  transition: width var(--sb-dur) var(--sb-ease), height var(--sb-dur) var(--sb-ease);
+  width: 26px; height: 26px; border-radius: var(--radius-sm); flex: none; display: grid; place-items: center; color: var(--on-primary);
+  background: var(--brand-gradient);
+  box-shadow: 0 4px 14px var(--primary-glow);
+}
+.brand-mark svg { width: 14px; height: 14px; margin-left: 1px; }
+.sidebar-toggle { width: 30px; height: 30px; flex: none; color: var(--text-tertiary); }
+.sidebar-toggle svg { width: 18px; height: 18px; }
+
+.quick-search {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; margin-bottom: 10px;
+  border-radius: var(--radius-ms); border: 1px solid var(--border-subtle); background: var(--surface-base);
+  color: var(--text-tertiary); font-size: var(--fs-caption); text-align: left; white-space: nowrap; overflow: hidden;
+  transition: border-color var(--dur-2, .14s) var(--ease-out), color var(--dur-2, .14s) var(--ease-out), padding var(--sb-dur) var(--sb-ease);
+}
+.quick-search:hover { border-color: var(--border); color: var(--text-secondary); }
+.quick-search.active { border-color: var(--primary-ring); color: var(--text-primary); }
+.quick-search.active svg { color: var(--primary-text); }
+.quick-search svg { width: 16px; height: 16px; flex: none; }
+.quick-search .nav-label { flex: 1; }
+.quick-search kbd {
+  font-family: inherit; font-size: var(--fs-micro); font-weight: 600; line-height: 1; color: var(--text-tertiary); background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-xxs); padding: 3px 5px;
+}
+
+.nav-section {
+  position: relative; font-size: var(--fs-tiny); color: var(--text-tertiary); font-weight: 600; white-space: nowrap;
+  padding: 14px 10px 6px; letter-spacing: 0.2px;
+  transition: padding var(--sb-dur) var(--sb-ease), font-size var(--sb-dur) var(--sb-ease), color 0.12s ease;
+}
+/* 접힌 레일의 구역 구분선 — 펼친 상태에선 투명 */
+.nav-section::after {
+  content: ""; position: absolute; left: 10px; right: 10px; bottom: 4px; height: 1px; background: var(--border-subtle);
+  opacity: 0; transition: opacity 0.12s ease;
+}
+.nav-item {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 38px;
+  padding: 0 10px; border-radius: var(--radius-ms); border: 0; background: transparent; text-align: left;
+  color: var(--text-secondary); font-weight: 500; white-space: nowrap;
+  transition: background var(--dur-2, .14s) var(--ease-out), color var(--dur-2, .14s) var(--ease-out);
+}
+.nav-item:hover { background: var(--hover); color: var(--text-primary); }
+.nav-item.active { background: var(--primary-dim); color: var(--primary-text); font-weight: 650; }
+/* 접힌 사이드바에서도 위치를 색과 모양으로 함께 표시한다. */
+/* 고른 줄의 왼쪽 막대 — 사이드바·명령 팔레트·메뉴 막대 목록이 함께 쓴다. 안쪽 그림자(inset 2~3px)로 그리면 둥근 모서리를 따라 휘어 초승달처럼 보였다. */
+:is(.nav-item.active, .palette-item.active, .mb-item.is-watching)::before {
+  content: ""; position: absolute; inset-inline-start: 3px; top: 28%; bottom: 28%;
+  width: 3px; border-radius: var(--radius-pill); background: var(--primary-text); pointer-events: none;
+}
+.nav-item.active .nav-icon { color: var(--primary-text); }
+.nav-icon { display: grid; place-items: center; flex: none; }
+.nav-icon svg { width: 20px; height: 20px; }
+.nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item .nav-label { flex: 1; }
+.nav-badge {
+  min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--radius-sm); display: grid; place-items: center;
+  font-size: var(--fs-tiny); font-weight: 700; color: var(--on-primary); background: var(--primary); font-variant-numeric: tabular-nums;
+}
+.nav-item:focus-visible, .side-live:focus-visible, .quick-search:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+
+/* 방송 중인 팔로잉 */
+.sidebar-live { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.sidebar-live::-webkit-scrollbar { display: none; }
+.sidebar-live[hidden] { display: none; }
+.side-live {
+  flex: none; display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 8px 5px 6px; border-radius: var(--radius-ms);
+  border: 0; background: transparent; text-align: left; white-space: nowrap; overflow: hidden;
+  transition: padding var(--sb-dur) var(--sb-ease);
+}
+.side-live:hover { background: var(--hover); }
+.side-live-avatar {
+  position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; padding: 2px;
+  background: var(--live); background: color-mix(in srgb, var(--live) 70%, transparent);   /* 방송 중 고리 — 인사이트·최근 시청과 같은 빨강 */
+  transition: width var(--sb-dur) var(--sb-ease), height var(--sb-dur) var(--sb-ease);
+}
+.side-live-avatar .avatar { width: 100%; height: 100%; border: 2px solid var(--sidebar); }
+.side-live-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.side-live-name { font-size: var(--fs-caption); font-weight: 600; color: var(--text-primary); }
+/* 이름만 말줄임하고 인증 배지·★ 는 늘 보이게 — 한 덩어리로 줄이면 긴 이름이 배지까지 잘랐다(sidebar.js) */
+.side-live-name.split { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.side-live-name.split > .side-live-nm { min-width: 0; }
+.side-live-name.split > :not(.side-live-nm) { flex: none; }
+.side-live-cat { font-size: var(--fs-tiny); color: var(--text-tertiary); }
+.side-live-viewers { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-tiny); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+/* 메뉴별 목록 — 오프라인 채널(보관함 최근 본 채널)은 회색 테두리, 카테고리 줄은 둥근 사각 아바타, 즐겨찾기는 별 */
+.side-live.off .side-live-avatar { background: var(--border-subtle); }
+.side-live.off .side-live-avatar .avatar { filter: grayscale(.6); opacity: .85; }
+.side-live.cat .side-live-avatar, .side-live.cat .side-live-avatar .avatar { border-radius: var(--radius-sm); }
+.side-fav { margin-left: 4px; font-style: normal; font-size: var(--fs-micro); color: var(--accent-yellow); vertical-align: 1px; }
+.side-more {
+  display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 10px; border: 0; background: none;
+  border-radius: var(--radius-sm); color: var(--text-tertiary); font-size: var(--fs-footnote); white-space: nowrap;
+}
+.side-more:hover { color: var(--primary-text); }
+.side-empty { padding: 2px 10px; font-size: var(--fs-footnote); color: var(--text-tertiary); }
+
+.sidebar-spacer { flex: 1; min-height: 12px; }
+.update-pill[hidden] { display: none; }
+/* 새 버전 알림 줄(update-notify.js) — 계정 칸 바로 위. 누르면 업데이트 확인 시트, ✕ 는 이 버전 줄만 숨긴다. */
+.update-pill {
+  position: relative; display: flex; align-items: center; margin-bottom: 8px; border-radius: var(--radius-md);
+  background: var(--primary-dim); border: 1px solid var(--primary-ring); white-space: nowrap;
+  animation: update-pill-in 0.32s var(--ease-out, ease-out) backwards;
+}
+.update-pill-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: var(--radius-ms);
+  background: none; color: var(--text-primary); text-align: left; cursor: pointer;
+  transition: background var(--dur-2, 0.15s) var(--ease-out, ease-out);
+}
+.update-pill-main:hover { background: var(--hover); }
+.update-pill-main:focus-visible, .update-pill-close:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.update-pill-icon {
+  position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm);
+  color: var(--on-primary); background: var(--primary); box-shadow: 0 3px 10px var(--primary-glow);
+}
+.update-pill-icon svg { width: 16px; height: 16px; }
+.update-pill-dot {
+  position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--live); border: 2px solid var(--sidebar);
+}
+.update-pill-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; font-size: var(--fs-caption); }
+.update-pill-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.update-pill-text small { font-size: var(--fs-tiny); color: var(--text-tertiary); }
+.update-pill-close {
+  flex: none; width: 24px; height: 24px; margin-right: 6px; border: 0; border-radius: var(--radius-xs); background: none;
+  color: var(--text-tertiary); font-size: var(--fs-tiny); cursor: pointer;
+}
+.update-pill-close:hover { background: var(--hover); color: var(--text-primary); }
+.sidebar.collapsed .update-pill { background: transparent; border-color: transparent; }
+.sidebar.collapsed .update-pill-main { flex: none; padding: 4px 0 4px calc(var(--sb-rail) / 2 - 14px); }
+.sidebar.collapsed .update-pill-close, .sidebar.collapsed .update-pill-text { display: none; }
+@keyframes update-pill-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .update-pill { animation: none; } }
+.account {
+  display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--radius-ml);
+  background: var(--surface-base); border: 1px solid var(--border-subtle); white-space: nowrap;
+}
+.account-avatar { position: relative; flex: none; }
+.account-avatar .avatar { width: 32px; height: 32px; }
+.avatar.guest { display: grid; place-items: center; color: var(--text-tertiary); }
+.avatar.guest svg { width: 18px; height: 18px; }
+.presence {
+  position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--primary); border: 2px solid var(--surface-base);
+}
+.account-name { flex: 1; min-width: 0; font-size: var(--fs-caption); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.account-name small { display: block; color: var(--text-tertiary); font-size: var(--fs-tiny); font-weight: 400; }
+.account-action { width: 30px; height: 30px; flex: none; }
+.account-action svg { width: 17px; height: 17px; }
+.account-login { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+/* 로그인한 계정 — 아바타·이름이 계정 메뉴(말풍선) 버튼 */
+.account-trigger {
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: -4px; padding: 4px;
+  border: 0; border-radius: var(--radius-ms); background: none; color: inherit; text-align: left; cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out);
+}
+.account-trigger:hover, .account.menu-open .account-trigger { background: var(--surface-elevated); }
+.account-trigger:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.account-trigger .account-avatar { display: block; }
+.account-trigger .account-avatar .avatar { display: block; }
+.account-chevron { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-right: 2px; color: var(--text-tertiary); rotate: -90deg; transition: rotate var(--dur-2) var(--ease-out); }
+.account-chevron svg { width: 14px; height: 14px; }
+.account.menu-open .account-chevron { rotate: 90deg; }
+.login-icon { display: none; }
+.login-icon svg { width: 16px; height: 16px; display: block; }
+
+/* 접힌 사이드바(아이콘 레일)
+   부드러운 전환 규칙: 레일 배치로 바뀌는 순간에도 위치가 튀지 않게,
+   - 가운데 맞춤은 justify-content 가 아니라 "레일 폭(--sb-rail)의 절반 − 아이콘 반" 왼쪽 패딩으로 한다.
+     고정 px 이라 아이콘이 왼쪽 자리에서 레일 가운데로 곧게 미끄러진다(너비 비례 50% 를 쓰면 중간에 오른쪽으로 튀었다 돌아온다).
+   - 라벨은 display:none 대신 투명도로 사라지고 나타나며 6px 옆으로 함께 미끄러진다(접을 땐 빨리, 펼칠 땐 자리가 생긴 뒤 조금 늦게).
+   - 배치가 통째로 바뀌는 칸(배지·계정·빠른 동작 등)은 전환 중(.sb-anim)에 잠깐 숨겼다가 페이드인한다. */
+.sidebar.collapsed { width: 88px; padding-left: 14px; padding-right: 14px; } /* 신호등(약 x 12–78px)이 접힌 사이드바 안에 여유 있게 들어가도록 */
+/* 화면 크기를 1배 아래로 줄이면 CSS 88px 가 물리 70pt 로 줄어 신호등(물리 고정)이 사이드바 밖으로 나왔다 — 배율만큼 넓힌다.
+   레일 가운데 맞춤(--sb-rail = 폭 − 패딩 28 − 테두리 1)도 같이. Windows 는 신호등이 없다. */
+:root:not([data-platform="windows"]) .sidebar.collapsed {
+  width: max(88px, calc(88px / var(--ui-scale, 1)));
+  --sb-rail: calc(max(88px, calc(88px / var(--ui-scale, 1))) - 29px);
+}
+.brand-name, .nav-item .nav-label, .quick-search .nav-label, .quick-search kbd, .side-live-text, .side-live-viewers {
+  transition: opacity 0.24s ease 0.08s, translate var(--sb-dur) var(--sb-ease);
+}
+.sidebar.collapsed :is(.brand-name, .nav-item .nav-label, .quick-search .nav-label, .quick-search kbd, .side-live-text, .side-live-viewers) {
+  opacity: 0; translate: -6px 0; transition: opacity 0.12s ease, translate 0.2s ease-in;
+}
+.sidebar.collapsed .brand-row { height: 78px; padding-left: calc(var(--sb-rail) / 2 - 19px); } /* 로고 38 + 간격 10 + 접기 버튼 30 */
+.sidebar.collapsed .brand { margin-top: 0; }
+.sidebar.collapsed .brand-row > .icon-btn { left: calc(var(--sb-rail) / 2 - 15px); }
+.sidebar.collapsed .brand-row > .sidebar-toggle { top: 48px; }
+.sidebar.collapsed .account-name,
+.sidebar.collapsed .account-chevron,
+.sidebar.collapsed .side-empty,
+.sidebar.collapsed :is(.side-more, .account-login, .side-quick-btn) .nav-label { display: none; }
+.sidebar.collapsed .quick-search { padding: 0 0 0 calc(var(--sb-rail) / 2 - 9px); } /* 테두리 1 + 아이콘 16 의 가운데 */
+/* motion.css 의 줄 전환(배경·색·누름 scale)에 패딩을 더한다 — 선택자를 한 단계 구체적으로 해야 덮이지 않는다 */
+.sidebar :is(.nav-item, .side-live) {
+  transition-property: background, color, border-color, box-shadow, opacity, scale, padding;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-2), 0.3s, var(--sb-dur);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring), var(--sb-ease);
+}
+.sidebar.collapsed .nav-item { padding: 0 0 0 calc(var(--sb-rail) / 2 - 10px); }
+.sidebar.collapsed .nav-badge {
+  position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; font-size: var(--fs-micro);
+  border: 2px solid var(--sidebar);
+}
+.sidebar.collapsed .nav-section { padding: 10px 0 5px; font-size: 0; color: transparent; }
+.sidebar.collapsed .nav-section::after { opacity: 1; transition: opacity 0.22s ease 0.1s; }
+.sidebar.collapsed .side-live { padding: 4px 0 4px calc(var(--sb-rail) / 2 - 18px); }
+.sidebar.collapsed .side-live-avatar { width: 36px; height: 36px; }
+.sidebar.collapsed .side-more { justify-content: center; padding: 0; }
+.sidebar.collapsed .account { flex-direction: column; padding: 8px 0; gap: 8px; background: transparent; border-color: transparent; }
+.sidebar.collapsed .account-trigger { flex: none; margin: 0; padding: 4px; border-radius: 50%; }
+.sidebar.collapsed .account.menu-open .account-trigger, .sidebar.collapsed .account-trigger:hover { background: var(--surface-elevated); }
+.sidebar.collapsed .account-login { padding: 0; width: 34px; height: 34px; justify-content: center; border-radius: var(--radius-ms); }
+.sidebar.collapsed .login-icon { display: block; }
+/* 전환 중 — 배치가 바뀌는 칸은 잠깐 숨겼다 나타나고, 줄임표(…)가 깜박이지 않게 그냥 자른다 */
+.sidebar.sb-anim :is(.nav-badge, .side-more, .side-widget, .side-quick-btn, .account, .side-empty),
+.sidebar.sb-anim.collapsed .nav-item.playing::after { animation: sb-reveal calc(var(--sb-dur) + 0.1s) ease-out backwards; }
+.sidebar.sb-anim :is(.nav-label, .side-live-name, .side-live-nm, .side-live-cat, .account-name) { text-overflow: clip; }
+.sidebar.sb-anim .side-quick { overflow: hidden; }
+@keyframes sb-reveal { 0%, 35% { opacity: 0; } 100% { opacity: 1; } }
+/* 영상 시청 중 전환(sidebar.js slideOver) — 레이아웃 전환 없이 transform·opacity 만(합성) 쓴다.
+   실제 사이드바는 곧바로 최종 배치(.sb-instant), 움직임은 사이드바와 그 복제본(.sb-ghost)의 이동·투명도로.
+   본문은 이 동안만 자기 쌓임 맥락에 가둬(z-index 40 끌기 띠 등) 사이드바·복제본 밑에 있게 한다. */
+.sidebar.sb-instant, .sidebar.sb-instant *, .sidebar.sb-instant *::before, .sidebar.sb-instant *::after { transition: none !important; }
+.app.sb-overlay .sidebar { position: relative; z-index: 1; will-change: transform, opacity; }
+.app.sb-overlay .content { z-index: 0; }
+.sidebar.sb-ghost { position: fixed; z-index: 2; margin: 0; pointer-events: none; will-change: transform, opacity; }
+/* [55차 D] 복제본은 정지 사진 — 복사된 .active·.hm 의 CSS 효과(mo-grow-y·hm-*)가 새 노드에서 처음부터 다시 돌았다 */
+.sidebar.sb-ghost *, .sidebar.sb-ghost *::before, .sidebar.sb-ghost *::after { animation: none !important; }
+
+/* 계정 말풍선 메뉴 — sidebar.js 가 위치(left/top)와 꼬리 위치(--tail)를 잡는다.
+   data-side="top": 계정 카드 위, 꼬리는 아래 / data-side="right": 접힌 레일 오른쪽, 꼬리는 왼쪽 */
+.account-pop {
+  position: fixed; z-index: var(--z-popover); width: 248px; padding: 6px; border-radius: var(--radius-lg);
+  background: var(--surface-popover); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; --tail: 24px;
+}
+.account-pop::after {
+  content: ''; position: absolute; width: 12px; height: 12px; background: var(--surface-popover);
+  border: 1px solid var(--border-subtle); border-top: 0; border-left: 0; border-bottom-right-radius: 3px;
+}
+.account-pop[data-side="top"]::after { left: calc(var(--tail) - 6px); bottom: -7px; rotate: 45deg; }
+.account-pop[data-side="right"]::after { top: calc(var(--tail) - 6px); left: -7px; rotate: 135deg; }
+.ap-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; }
+.ap-head .avatar { width: 40px; height: 40px; flex: none; }
+.ap-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ap-who b { font-size: var(--fs-body); font-weight: 700; }
+.ap-who small { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.ap-sep { height: 1px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); margin: 4px 6px; flex: none; }
+.ap-item {
+  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-primary); font-size: var(--fs-caption); text-align: left; cursor: pointer;
+}
+.ap-item:hover, .ap-item:focus-visible { background: var(--surface-elevated); outline: none; }
+.ap-icon { display: grid; place-items: center; width: 18px; height: 18px; color: var(--text-secondary); flex: none; }
+.ap-icon svg { width: 17px; height: 17px; }
+.ap-item.danger, .ap-item.danger .ap-icon { color: var(--error); }
+.ap-item.danger:hover, .ap-item.danger:focus-visible { background: var(--danger-fill); color: var(--on-danger); }
+.ap-item.danger:hover .ap-icon, .ap-item.danger:focus-visible .ap-icon { color: var(--on-danger); }
+/* 키보드 초점 — 호버 바탕 위에 2px 고리를 두르고, 고리와 바탕 사이에 메뉴 바탕색 2px 틈을 둔다.
+   고리 양옆이 늘 메뉴 바탕이라 줄 바탕과 상관없이 3:1 이상이고(--primary-text 라이트 5.4·다크 13, --error 5.7·5.5),
+   틈과 고리로 마우스만 올린 줄과 구별된다. 예전엔 바탕만 --surface-elevated 로 바뀌어 1.1:1 이었다. */
+.ap-item:focus-visible { box-shadow: inset 0 0 0 2px var(--primary-text), inset 0 0 0 4px var(--surface-popover); }
+.ap-item.danger:focus-visible { box-shadow: inset 0 0 0 2px var(--error), inset 0 0 0 4px var(--surface-popover); }
+.ap-theme { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 6px 10px; font-size: var(--fs-caption); }
+.ap-theme .segmented .seg { padding: 3px 9px; font-size: var(--fs-footnote); }
+
+/* 접힌 상태 툴팁 — sidebar.js 가 위치를 잡는다 */
+.side-tip {
+  position: fixed; z-index: 50; pointer-events: none; transform: translateY(-50%);
+  background: var(--surface-popover); color: var(--text-primary); font-size: var(--fs-footnote); font-weight: 500;
+  padding: 5px 9px; border-radius: var(--radius-sm); white-space: nowrap; box-shadow: var(--shadow-md); border: 1px solid var(--border-subtle);
+}
+.side-tip[hidden] { display: none; }
+
+/* ── 본문 ─────────────────────────────────── */
+.content { flex: 1; min-width: 0; position: relative; background: var(--deck); }
+.page { position: absolute; inset: 0; overflow-y: auto; padding: var(--sp-xl) var(--sp-xxl); }
+.page[hidden] { display: none; }
+.page-header {
+  display: flex; align-items: center; gap: var(--sp-md); margin-bottom: var(--sp-lg);
+}
+.page-title { font-size: var(--fs-title); font-weight: 700; }
+.page-subtitle { color: var(--text-tertiary); font-size: var(--fs-caption); }
+.section-title { font-size: var(--fs-headline); font-weight: 600; margin: var(--sp-xl) 0 var(--sp-md); }
+.section-title:first-child { margin-top: 0; }
+.grow { flex: 1; }
+
+.btn {
+  border: 1px solid var(--border); background: var(--surface-elevated);
+  padding: 6px 12px; border-radius: var(--radius-sm); font-weight: 500; font-size: var(--fs-caption);
+}
+/* 회색 호버는 primary 를 뺀다 — 같은 우선순위의 뒤 줄이라 .btn.primary 의 초록 채움을 덮어 다크 호버 글자 대비가 1.44 였다(6d80f5e~).
+   :where() 라 우선순위는 그대로다. primary 의 호버·초점·누름은 motion.css "primary 단추 — 빛을 받는 키" 가 맡는다. */
+.btn:hover:where(:not(.primary)) { background: var(--surface-overlay); }
+.btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+.btn.ghost:hover { color: var(--text-primary); background: var(--surface-elevated); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.icon-btn {
+  width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-sm);
+  border: 0; background: transparent; color: var(--text-secondary);
+}
+.icon-btn:hover:where(:not(:disabled, [aria-disabled="true"], .active, .on, .open, .has-new, [aria-pressed="true"], [aria-expanded="true"], [data-armed="1"])) { background: var(--active); color: var(--text-primary); } /* [69차] 꺼진 이모티콘 단추 등은 호버 없음 */
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* ── 라이브 격자 ─────────────────────────── */
+.grid {
+  display: grid; gap: var(--sp-lg) var(--sp-lg);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.card { position: relative; cursor: pointer; border-radius: var(--radius-md); } /* 전환은 motion.css */
+.card:hover { transform: translateY(-2px); }
+.card:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 3px; }
+/* 카드를 여는 주 동작(cards.js cardOpenButton) — 카드 전체를 덮는 투명 단추. 마우스는 지나가게 두어 호버 미리보기·+·아바타가
+   그대로 받고 클릭은 카드 위임(bindCardOpen)이 연다. 초점 고리는 단추가 아니라 카드에 그린다 — 예전 .card:focus-visible 과
+   같은 모양이고, 히어로처럼 overflow: hidden 인 카드에서도 잘리지 않는다. 고리가 조여 드는 애니메이션·썸네일 재생 표시(motion.css)도
+   같은 조건으로 켠다(애니메이션은 :where 로 예전과 같은 우선순위 — 풍부 모드 등장 애니메이션을 덮지 않는다). */
+.card-open { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.card-open:focus-visible { outline: none; animation: none; }
+:is(.card, .top-item):has(> .card-open:focus-visible) { outline: 2px solid var(--primary-text); outline-offset: 3px; }
+.hero-main.card:is(:focus-visible, :has(> .card-open:focus-visible)) { outline-color: var(--focus-page); }   /* 히어로는 안쪽 글자용으로 --primary-text 를 바꿔 둔다 — 위 --focus-page */
+:where(.card, .top-item):has(> :where(.card-open):focus-visible) { animation: mo-focus-ring .24s var(--ease-out); }
+.card:has(> .card-open:focus-visible) .thumb::after { opacity: 1; }
+.card:has(> .card-open:focus-visible) .thumb::before { opacity: .95; scale: 1; }
+.thumb {
+  position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden;
+  background: var(--surface-elevated);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.card:hover .thumb { box-shadow: 0 0 0 2px var(--primary-ring); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.card:hover .thumb img { transform: scale(1.03); }
+.badge-live {
+  position: absolute; top: 8px; left: 8px; background: var(--live-badge); color: #fff;
+  font-size: var(--fs-micro); font-weight: 700; padding: 2px 6px; border-radius: var(--radius-xxs); letter-spacing: 0.4px;
+}
+.badge-viewers, .badge-uptime {
+  position: absolute; bottom: 8px; left: 8px; display: inline-flex; align-items: center; gap: 5px;
+  /* 목록 카드마다 수십 개인 배지에 backdrop-filter 를 걸면 합성 레이어가 폭증하므로 불투명도를 높여 대체한다. */
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff; font-size: var(--fs-footnote); font-weight: 600; padding: 2px 7px; border-radius: var(--radius-xs);
+  font-variant-numeric: tabular-nums;   /* 숫자가 갱신돼도 폭이 흔들리지 않게(DT-3) */
+}
+.badge-uptime { left: auto; right: 8px; font-weight: 500; color: rgba(255, 255, 255, 0.85); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); flex: none; display: inline-block; }
+.badge-adult {
+  position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, 0.72); color: #ffb020; /* 늘 어두운 썸네일 위 — 라이트 --warning(#9a5c00)은 3:1 아래 */
+  font-size: var(--fs-micro); font-weight: 700; padding: 2px 6px; border-radius: var(--radius-xxs);
+}
+/* 라이브 카드는 같은 자리(오른쪽 위)에 호버하면 '+ 멀티라이브' 단추가 뜬다 — 19 배지는 그 왼쪽으로 비켜 둔다(cards.js) */
+.badge-adult.beside-add { right: 42px; }
+/* 지난번 뒤로 새로 시작한 팔로잉 방송 — LIVE 바로 오른쪽 */
+.badge-new {
+  position: absolute; top: 8px; left: 48px; background: var(--primary); color: var(--on-primary, #fff);
+  font-size: var(--fs-micro); font-weight: 800; padding: 2px 6px; border-radius: var(--radius-xxs); letter-spacing: 0.4px;
+}
+.lf-new {
+  font-size: var(--fs-nano); font-weight: 800; line-height: 12px; padding: 0 3px; border-radius: var(--radius-xxs);
+  color: var(--primary-text, var(--primary)); box-shadow: inset 0 0 0 1px currentColor;
+}
+.card-body { display: flex; gap: var(--sp-sm); padding: var(--sp-sm) 2px 0; }
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover;
+  background: var(--surface-overlay);
+}
+.card-text { min-width: 0; }
+.card-title {
+  font-weight: 600; font-size: var(--fs-body); line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-meta { color: var(--text-secondary); font-size: var(--fs-footnote); margin-top: 2px; }
+.card-meta .category { color: var(--text-tertiary); }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 채널 목록(검색) ──────────────────────── */
+.channel-row {
+  display: flex; align-items: center; gap: var(--sp-md); padding: var(--sp-sm) var(--sp-md);
+  border-radius: var(--radius-md); background: var(--surface-base); border: 1px solid var(--border-subtle);
+}
+.channel-row .avatar { width: 44px; height: 44px; }
+.channel-list { display: grid; gap: var(--sp-sm); grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.verified { color: var(--primary-text); font-size: var(--fs-footnote); margin-left: 4px; }
+/* 치지직 인증 마크(파트너·챌린저·공식) — 이름 글자 크기를 따라간다.
+   아바타용 `… img` 규칙(원형·고정 크기·그림자)이 붙은 칸 안에도 들어가므로 크기·모양은 !important 로 지킨다. */
+.vbadge { display: inline-block; flex: none; width: 1.05em !important; height: 1.05em !important; min-width: 0; margin-left: 0.25em; vertical-align: -0.17em; object-fit: contain !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; user-select: none; -webkit-user-drag: none; }
+.vbadge.sm { width: 0.95em !important; height: 0.95em !important; vertical-align: -0.12em; }
+.vbadge.lg { width: 0.8em !important; height: 0.8em !important; margin-left: 0.3em; vertical-align: -0.04em; }
+.vbadge[hidden] { display: none; }
+.live-dot { color: var(--live-text); font-weight: 700; font-size: var(--fs-micro); margin-left: 6px; }
+
+/* ── 상태 ─────────────────────────────────── */
+.empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-sm);
+  padding: 64px var(--sp-lg); color: var(--text-tertiary); font-size: var(--fs-caption); line-height: 1.5; text-align: center;
+  word-break: keep-all; overflow-wrap: anywhere;   /* 한국어는 어절 단위로 줄바꿈(DT-2) */
+}
+/* 빈 상태·오류는 한 가지 구조 — <div class="empty [lg] [boxed] [error]">[.empty-logo | .empty-icon]<strong>제목</strong><span>설명</span>[버튼]</div>
+   기본: 목록·카드 자리(emptyState·errorState). lg: 화면 한가운데 큰 자리(멀티라이브 무대·멀티채팅). boxed: 채널을 넣을 자리임을 점선으로.
+   예전엔 화면마다 따로 그려 제목이 보조색 16px · 기본색 20px · 15px · 14px 로 제각각이었다. */
+.empty[hidden] { display: none; }
+.empty > strong { color: var(--text-primary); font-size: var(--fs-subhead); font-weight: 700; line-height: 1.35; }
+.empty > span:not(.empty-icon) { max-width: 440px; text-wrap: balance; }   /* [69차] 마지막 줄에 한두 낱말만 남지 않게 — pretty 는 한글 띄어쓰기 줄바꿈에서 '수 있어요.'만 남겼다 */
+/* 제목·빈 상태 제목은 줄 길이를 고르게(두 줄이 될 때 윗줄만 길고 아랫줄에 낱말 하나 남던 것). 한 줄 제목에는 영향이 없다. */
+:where(h1, h2, .empty > strong, .sheet h2) { text-wrap: balance; }
+.empty.lg { font-size: var(--fs-body); }
+.empty.lg > strong { font-size: var(--fs-headline); }
+.empty.boxed { border: 1px dashed var(--border); border-radius: var(--radius-lg); }
+.empty.boxed.error { border-style: solid; border-color: color-mix(in srgb, var(--live) 30%, var(--border-subtle)); }
+.empty > .btn { margin-top: var(--sp-xs); }
+.empty-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 4px; border-radius: var(--radius-lg); color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.empty-icon svg { width: 24px; height: 24px; }
+/* 여러 줄 안내문도 어절 단위로(DT-2) */
+:is(.ip-empty, .welcome p, .home-notice, .tray-empty, .side-empty, .chat-notice, .pp-note, .setting-label small, .player-overlay span) { word-break: keep-all; overflow-wrap: anywhere; }
+/* 로더(.spinner)는 motion.css 의 로고 로더. spin 은 새로고침 아이콘 회전에 쓴다. */
+@keyframes spin { to { rotate: 360deg; } } /* transform 대신 rotate — 위치를 transform 으로 잡은 요소와 겹치지 않게(motion.css 와 같은 규칙) */
+.skeleton { background: var(--surface-elevated); border-radius: var(--radius-md); aspect-ratio: 16 / 9; }
+
+/* ── 검색 ─────────────────────────────────── */
+.search-field {
+  display: flex; align-items: center; gap: var(--sp-sm); padding: 0 var(--sp-md);
+  background: var(--sidebar); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+  height: 40px; max-width: 560px; flex: 1;
+}
+.search-field:focus-within { border-color: var(--primary-text); }
+.search-field input { flex: 1; border: 0; background: transparent; outline: none; font-size: var(--fs-body); }
+.search-field svg { width: 16px; height: 16px; flex: none; color: var(--text-tertiary); }
+
+/* ── 설정 ─────────────────────────────────── */
+.settings-group {
+  background: var(--surface-base); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  margin-bottom: var(--sp-xl); max-width: 720px;
+}
+.settings-group :is(h2, h3) {
+  font-size: var(--fs-caption); color: var(--text-tertiary); font-weight: 600; padding: var(--sp-md) var(--sp-lg) 0;
+}
+.setting {
+  display: flex; align-items: center; gap: var(--sp-md); padding: var(--sp-md) var(--sp-lg);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap; /* 넓은 조작(프리셋 세그먼트·슬라이더) 옆에서 설명이 몇 글자씩 눌리지 않게 — 자리가 모자라면 조작이 다음 줄로 */
+}
+.settings-groups .settings-group :is(h2, h3) { color: var(--primary-text); font-weight: 650; }
+.settings-groups .setting-label { line-height: 1.45; }
+.settings-groups .setting-label small { margin-top: 3px; line-height: 1.5; }
+.settings-groups .setting:focus-within .setting-label { color: var(--primary-text); }
+.setting:last-child { border-bottom: 0; }
+.setting-label { flex: 1 1 12em; min-width: 0; }
+.setting-label small { display: block; color: var(--text-tertiary); font-size: var(--fs-footnote); }
+.toggle { position: relative; width: 38px; height: 22px; flex: none; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle span {
+  position: absolute; inset: 0; border-radius: var(--radius-ms); background: var(--surface-popover);
+}
+.toggle span::after {
+  content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; border-radius: 50%;
+  background: #fff;
+}
+.toggle input:checked + span { background: var(--primary); }
+.toggle input:checked + span::after { translate: 16px 0; } /* 이동은 translate 속성 — 누름 scale(motion.css)이 이동까지 늘리지 않게 */
+/* 선택 상자 — 보조 버튼과 같은 면·높이(--control-md)에 앱 화살표. 기본 화살표는 엔진마다 모양이 다르고 오른쪽 테두리에 붙었다. */
+select.select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; line-height: 20px; text-overflow: ellipsis;
+  background: var(--glass-fill) var(--glyph-chevron) right 9px center / 14px no-repeat;
+  border: 1px solid var(--glass-edge); border-radius: var(--radius-ms); padding: 7px 28px 7px 11px;
+}
+select.select:hover:not(:disabled) { background-color: var(--glass-fill-hover); border-color: var(--glass-edge-hover); }
+select.select:disabled { cursor: not-allowed; }
+@media (forced-colors: active) { select.select { -webkit-appearance: auto; appearance: auto; background-image: none; padding-right: 8px; } }
+
+/* ── 시청 화면 ────────────────────────────── */
+.viewer { position: absolute; inset: 0; z-index: 20; display: flex; background: var(--background); }
+.viewer[hidden] { display: none; }
+.viewer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.player-stage { position: relative; flex: 1; background: var(--video-stage); min-height: 0; }
+.player-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--video-stage); }
+/* 영상 위 투명 클릭 차단층(viewer-controls.js) — 초점이 iframe 으로 넘어가 단축키가 죽지 않게(H-4). z-index 없이 DOM 순서로 오버레이 밑 */
+.player-hit { position: absolute; inset: 0; }
+.player-overlay {
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  /* 무대는 두 테마 모두 검정 — 테마 글자색(라이트 --text-secondary #4d525b)은 검정 위 2.6:1 이라 영상용 흰 글자.
+     z 4 — 오류의 '다시 시도'가 재생 단추·버퍼링 표시 밑에 깔리지 않게(위·아래 막대 z 5 보다는 아래) */
+  gap: var(--sp-sm); color: rgba(255, 255, 255, 0.88); pointer-events: none; background: rgba(0, 0, 0, 0.35);
+  --primary-text: var(--media-accent);   /* '다시 시도'(.btn.primary) 초점 고리 — 검은 무대 위라 테마와 무관하게 밝은 초록 */
+}
+/* 안내막이 떠 있으면 무대 가운데 재생 단추·버퍼링 고리는 감춘다(안내막의 고리·글자와 겹쳐 두 겹으로 보였다). viewer.js showOverlay */
+.player-stage.has-overlay :is(.stage-buffer, .stage-center-play) { display: none !important; }
+.player-overlay[hidden] { display: none; }
+/* 오류 — #viewer 무대는 두 테마 모두 검정(아래 '#viewer .player-stage')이라 테마별 --error 가 아니라 영상용 빨강을 쓴다.
+   라이트 --error(#c4291f)는 검정과 3.7:1 이다. */
+.player-overlay.error { color: var(--error-on-media); background: rgba(0, 0, 0, 0.6); }
+.player-overlay.ended, .ml-pane-state.ended { background: rgba(0, 0, 0, 0.72); color: rgba(255, 255, 255, 0.82); }
+/* 방송 종료 그림 — 오버레이가 ended 일 때만. 패인이 작아지면 같이 줄어든다. */
+.stream-ended-art { display: none; width: clamp(48px, 24%, 132px); color: rgba(255, 255, 255, 0.7); }
+.stream-ended-art svg { display: block; width: 100%; height: auto; }
+.ended > .stream-ended-art { display: block; }
+.player-controls {
+  display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-xs) var(--sp-md);
+  background: var(--surface-base); border-top: 1px solid var(--border-subtle);
+}
+.player-controls input[type=range] { width: 110px; accent-color: var(--primary); }
+.player-status { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+
+/* ── 채팅 ─────────────────────────────────── */
+.chat {
+  width: var(--chat-width); flex: none; display: flex; flex-direction: column;
+  background: var(--surface-base); border-left: 1px solid var(--border-subtle);
+}
+.chat-header {
+  display: flex; align-items: center; gap: var(--sp-sm); padding: 0 var(--sp-md); min-height: 58px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.chat-header strong { font-size: var(--fs-body); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-header strong + .vbadge { margin-left: calc(3px - var(--sp-sm)); font-size: var(--fs-body); }
+.chat-state { font-size: var(--fs-micro); color: var(--text-tertiary); }
+.chat-state.ok { color: var(--primary-text); }
+.chat-state.warn { color: var(--warning); }
+.chat-state.bad { color: var(--error); }
+.chat-notice {
+  margin: var(--sp-sm); padding: var(--sp-sm) var(--sp-md); background: var(--surface-elevated);
+  border-radius: var(--radius-sm); font-size: var(--fs-footnote); color: var(--text-secondary);
+}
+.chat-notice[hidden] { display: none; }
+.chat-list { flex: 1; overflow-y: auto; padding: var(--sp-sm) var(--sp-md); user-select: text;
+  /* 봉쇄 — 크기가 내용과 무관하니(쓰는 곳 다섯 곳 모두 flex:1 세로 칸·정한 높이·격자 1fr/stretch 행·오버레이 top/bottom) 줄을 붙이고 scrollHeight 를
+     읽어도 멀티라이브(DOM 약 8천)의 바깥 레이아웃을 다시 셈하지 않는다(41차 chat 갈래 요청). 팝업(.user-pop·.ctx-menu)은 body 에 붙어 fixed 기준이 그대로다. */
+  contain: strict; }
+/* 메시지를 기다리는 안내 — 목록 위쪽 1/4 자리에 떠 있었다(칸마다 높이가 달라 단일·통합·칸이 서로 다른 자리). 목록 한가운데에 둔다.
+   (:only-child 는 쓰지 않는다 — 줄을 붙일 때마다 형제 다시 계산을 부른다. 안내는 첫 줄이 붙을 때 지워진다.) */
+.chat-list > .empty { min-height: 100%; box-sizing: border-box; padding-block: var(--sp-lg); user-select: none; }
+.chat-line { padding: 3px 0; font-size: var(--fs-caption); line-height: 1.5; word-break: break-word; }
+.chat-line .nick { font-weight: 600; margin-right: 6px; color: var(--text-secondary); }
+.chat-line .nick.streamer { color: var(--primary-text); }
+.chat-line .nick.manager, .chat-line .nick.channelManager { color: var(--accent-blue); }
+.chat-line .badge { display: inline-block; width: calc(16px * var(--chat-scale, 1)); height: calc(16px * var(--chat-scale, 1)); vertical-align: -3px; margin-right: 3px; }
+/* 이모티콘 — 채팅 줄 밖(공지·멘션 트레이·후원 알림)에서도 글자 높이에 맞춘다(원본 크기로 커지지 않게). */
+.emoji { display: inline-block; height: 1.5em; width: auto; vertical-align: middle; }
+.chat-line .emoji { display: inline-block; height: calc(22px * var(--chat-scale, 1)); vertical-align: middle; }
+.chat-line.system { display: flex; justify-content: center; padding: 6px 0; }
+.chat-line.blinded .text { color: var(--text-tertiary); font-style: italic; }
+.chat-input {
+  display: flex; gap: var(--sp-sm); padding: var(--sp-sm) var(--sp-md) var(--sp-md);
+  border-top: 1px solid var(--border-subtle);
+}
+.chat-input input {
+  flex: 1; height: 36px; border-radius: var(--radius-sm); border: 0.1px solid var(--border);
+  background: var(--surface-elevated); padding: 0 var(--sp-md); outline: none;
+}
+.chat-input input:focus { border-color: var(--primary-text); }
+.chat:not(.chat-skin) .chat-input input:focus-visible { outline-offset: 1px; }
+.chat-input input:disabled { opacity: 0.6; cursor: not-allowed; }
+/* 상위 스위치가 꺼져 막힌 설정 줄은 흐리게(settings.js offWhen) */
+.setting:has(> :is(.toggle, .range-field, select) :is(input, select):disabled, > select:disabled) { opacity: 0.55; }
+.setting :is(input, select):disabled { cursor: not-allowed; }
+/* 보내는 동안(입력창이 잠깐 꺼진다)은 흐리게 하지 않는다 — 보낼 때마다 글이 깜박였다. */
+.chat-input.sending :is(input, .btn):disabled { opacity: 1; cursor: progress; }
+
+/* ── 토스트 ───────────────────────────────── */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--surface-popover); color: var(--text-primary); padding: 8px 16px;
+  border-radius: var(--radius-md); font-size: var(--fs-caption); box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-subtle);
+  z-index: var(--z-float);
+}
+.toast[hidden] { display: none; }
+

@@ -1,0 +1,126 @@
+/* 보관함 — app.css 에서 나눈 묶음(6/15). 앞 파일 다음 순서로 읽혀야 같은 캐스케이드다(index.html·menubar.html). */
+
+/* ══ 보관함 (library.js) ═══════════════════════════════════════ */
+/* 방송&클립(pages.js PopularPage) — 방송·클립 두 탭. 고른 칸 판(.seg-glider)이 미끄러지고 패널은 같은 칸에 겹쳐 교차한다(motion.css). */
+.pop-tabs { margin-bottom: var(--sp-lg); }
+.pop-tabs .seg { display: inline-flex; align-items: center; gap: 7px; min-width: 92px; justify-content: center; padding-inline: 18px; } /* 높이·글자 크기는 다른 화면 탭과 같게 */
+.pop-tab-icon { display: grid; place-items: center; color: var(--text-tertiary); transition: color var(--dur-2, .18s) var(--ease-out); }
+.pop-tab-icon svg { width: 15px; height: 15px; display: block; }
+.pop-tabs .seg:hover .pop-tab-icon { color: var(--text-secondary); }
+.pop-tabs .seg.active .pop-tab-icon { color: var(--primary-text); }
+.pop-panels { display: grid; grid-template-columns: minmax(0, 1fr); position: relative; }
+.pop-panels:has(> .entering, > .leaving) { overflow-x: clip; }   /* 옆으로 미끄러지는 동안 가로 스크롤 막대가 생기지 않게 */
+.pop-panel { grid-area: 1 / 1; min-width: 0; }
+/* 나가는 패널은 칸 높이에 들지 않게 띄운다(칸 기준 절대 배치, 넘친 아래는 자른다) — 예전엔 흐려지는 340ms 동안 긴 목록이 칸을 붙잡아,
+   짧은 탭으로 바꾼 직후 스크롤하면 끝난 뒤 스크롤이 되튀었다(39차 D04). */
+.pop-panels:has(> .leaving) { overflow: clip; }
+.pop-panel.leaving { position: absolute; inset: 0 0 auto 0; }
+.pop-panel:focus { outline: none; }
+.pop-panel[hidden] { display: none; }
+/* 갱신 시각은 .list-meta 묶음이 오른쪽 끝에 둔다 */
+.sk-card.clip .thumb-sk { aspect-ratio: 9 / 16; }
+.pop-clip-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pop-clip-grid .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; }
+.lib-tabs { margin-bottom: var(--sp-sm); }
+.lib-filters { display: flex; gap: var(--sp-sm); margin-top: var(--sp-sm); margin-bottom: var(--sp-lg); min-height: 0; align-items: center; flex-wrap: wrap; }
+.lib-filters:empty { display: none; }
+.lib-count { font-size: var(--fs-caption); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lib-count:empty { display: none; }
+.bookmark-note { color: var(--text-secondary); font-size: var(--fs-caption); }
+.bookmark-note-form input { width: 100%; margin-top: 4px; padding: 4px 8px; }
+.bookmark-list { display: flex; flex-direction: column; gap: var(--sp-sm); max-width: 980px; }
+.bookmark-row {
+  display: flex; align-items: center; gap: var(--sp-md); padding: 8px 10px; border-radius: var(--radius-lg);
+  background: var(--surface-base); border: 1px solid var(--border-subtle);
+}
+/* [60차] 북마크 지우기(library.js — 되돌리기 시간 동안 hidden)가 위 display:flex 에 져 지운 줄이 그대로 보였다 */
+.bookmark-row[hidden] { display: none; }
+.bookmark-thumb { width: 120px; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; flex: none; background: var(--surface-elevated); }
+.bookmark-thumb img { width: 100%; height: 100%; object-fit: cover; }
+/* 썸네일이 없는 북마크·시청 기록 — 예전엔 빈 회색 네모라 불러오다 만 것처럼 보였다. 가운데 재생 표시를 흐리게 */
+.bookmark-thumb:empty { display: grid; place-items: center; }
+.bookmark-thumb:empty::after { content: ''; width: 22px; height: 22px; background: var(--text-tertiary); opacity: .5;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.bookmark-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-caption); }
+.bookmark-text span { color: var(--text-tertiary); font-size: var(--fs-footnote); }
+
+/* 보관함 개요(library-overview.js) — 홈·검색처럼 구역 제목(.section-head) 아래 카드 격자, 카드는 통계 .stats-card 와 같은 면·테두리.
+   카드 넷 묶음은 열 1 · 2 · 4, 셋 묶음(영상 — 인기 클립을 방송&클립으로 옮긴 뒤)은 1 · 2(첫 장이 한 줄 전체) · 3 — 어느 폭에서도 빈칸이 남지 않는다.
+   열 수는 창이 아니라 개요 폭으로 정한다(인사이트 패널·멀티라이브 옆 화면). */
+.lib-ov { container: libov / inline-size; display: flex; flex-direction: column; gap: var(--sp-xxl); padding: var(--sp-md) 0 var(--sp-xxl); }
+.lib-ov-group { min-width: 0; }
+.lib-ov-group .section-head { margin-bottom: var(--sp-md); }
+.lib-ov-grid { display: grid; gap: var(--sp-md); grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+@container libov (min-width: 620px) { .lib-ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container libov (min-width: 1240px) { .lib-ov-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-lg); } }
+@container libov (min-width: 620px) { .lib-ov-grid[data-ov-count="3"] > :first-child { grid-column: 1 / -1; } }
+@container libov (min-width: 900px) {
+  .lib-ov-grid[data-ov-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lib-ov-grid[data-ov-count="3"] > :first-child { grid-column: auto; }
+}
+.lib-ov-group .section-head { align-items: center; }
+.lib-ov-group .section-head > .link-btn { margin-left: auto; flex: none; } /* [69차] 홈·검색의 '전체 보기'와 같은 색 */
+.lib-ov-card {
+  --ov-thumb-h: 54px; --ov-row-gap: 10px;
+  display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px 18px; cursor: pointer;
+  border-radius: var(--radius-md); background: var(--surface-base); border: 1px solid var(--border-subtle);
+  transition: border-color var(--dur-2, .14s) var(--ease-out), background-color var(--dur-2, .14s) var(--ease-out), transform var(--dur-2, .14s) var(--ease-out);
+}
+.lib-ov-card:hover { border-color: var(--border); background: color-mix(in srgb, var(--surface-base) 65%, var(--surface-elevated)); }
+.lib-ov-card:focus-within { border-color: var(--primary-ring); }
+/* 머리 — 아이콘 칩(인사이트 구역 아이콘과 같은 꼴) · 제목 › · 오른쪽 큰 개수(kpi-value 와 같은 크기) */
+.lib-ov-head { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 32px; }   /* 개수(큰 숫자)가 없는 카드(로그인 필요·불러오는 중)도 같은 높이 — 한 줄을 혼자 차지해도 옆 카드와 맞게 */
+.lib-ov-icon { flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm); display: grid; place-items: center; color: var(--primary-text); background: var(--primary-dim); }
+.lib-ov-icon svg { width: 15px; height: 15px; }
+.lib-ov-title {
+  display: inline-flex; align-items: center; gap: 2px; min-width: 0; padding: 2px 4px; margin: -2px -4px; border: 0; border-radius: var(--radius-xs); background: none;
+  color: var(--text-primary); font-size: var(--fs-subhead); font-weight: 700; letter-spacing: -0.2px; cursor: pointer;
+}
+.lib-ov-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-ov-chev { width: 14px; height: 14px; flex: none; color: var(--text-tertiary); transition: transform var(--dur-2, .14s) var(--ease-out), color var(--dur-2, .14s) var(--ease-out); }
+.lib-ov-card:hover .lib-ov-chev { color: var(--primary-text); transform: translateX(2px); }
+.lib-ov-title:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.lib-ov-count { margin-left: auto; flex: none; font-size: var(--fs-caption); color: var(--text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lib-ov-count strong { font-size: var(--fs-stat); font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); margin-right: 2px; }
+.lib-ov-count.zero strong { color: var(--text-tertiary); }
+/* 핵심 수치 두 칸 — 통계 KPI 처럼 이름 위 · 값 아래 */
+.lib-ov-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; border-radius: var(--radius-md); overflow: hidden; background: var(--border-subtle); }
+.lib-ov-metrics > div, .lib-ov-metrics.sk-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 12px; background: var(--surface-elevated); }
+.lib-ov-metrics.sk-row { background: none; gap: 8px; }
+.lib-ov-metrics.sk-row > span { height: 50px; border-radius: var(--radius-md); padding: 0; }
+.lib-ov-metrics dt { color: var(--text-tertiary); font-size: var(--fs-footnote); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-ov-metrics dd { margin: 0; color: var(--text-primary); font-size: var(--fs-callout); font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 최근 항목 — 늘 세 줄 자리를 잡아(나머지는 비움) 같은 줄 카드의 높이·줄 위치가 맞는다 */
+.lib-ov-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ov-row-gap); min-height: calc(3 * var(--ov-thumb-h) + 2 * var(--ov-row-gap)); }
+.lib-ov-item { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: var(--ov-thumb-h); }
+.lib-ov-thumb { position: relative; flex: none; overflow: hidden; background: var(--surface-overlay); border-radius: var(--radius-sm); }
+.lib-ov-thumb.wide { width: calc(var(--ov-thumb-h) * 16 / 9); height: var(--ov-thumb-h); }
+.lib-ov-thumb.clip { width: calc(var(--ov-thumb-h) * 9 / 16); height: var(--ov-thumb-h); }
+.lib-ov-thumb.avatar { width: 42px; height: 42px; border-radius: 50%; }
+.lib-ov-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib-ov-thumb i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--live); }
+.lib-ov-kind { flex: none; display: grid; place-items: center; width: calc(var(--ov-thumb-h) * 16 / 9); height: var(--ov-thumb-h); border-radius: var(--radius-sm); background: var(--surface-overlay); color: var(--text-secondary); font-size: var(--fs-footnote); font-weight: 700; }
+.lib-ov-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lib-ov-item-title { font-size: var(--fs-caption); font-weight: 600; color: var(--text-primary); }
+.lib-ov-item-meta { font-size: var(--fs-footnote); color: var(--text-tertiary); }
+.lib-ov-item-text .sk.line { display: block; height: 11px; border-radius: var(--radius-xxs); width: 82%; }
+.lib-ov-item-text .sk.line.short { width: 48%; }
+/* 빈 · 오류 · 로그인 — 수치와 항목 자리를 합친 높이 가운데에 아이콘 · 안내 · 단추 */
+.lib-ov-note {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+  min-height: calc(3 * var(--ov-thumb-h) + 2 * var(--ov-row-gap) + 64px); padding: 12px; border-radius: var(--radius-md); border: 1px dashed var(--border-subtle);
+}
+.lib-ov-note-icon { width: 36px; height: 36px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--text-tertiary); background: var(--surface-overlay); }
+.lib-ov-note-icon svg { width: 18px; height: 18px; }
+.lib-ov-note-text { display: flex; flex-direction: column; gap: 3px; max-width: 260px; word-break: keep-all; overflow-wrap: anywhere; }
+.lib-ov-note-text strong { font-size: var(--fs-caption); font-weight: 600; color: var(--text-secondary); }
+.lib-ov-note-text small { font-size: var(--fs-footnote); color: var(--text-tertiary); line-height: 1.4; }
+.lib-ov-note.error { border-color: color-mix(in srgb, var(--error) 35%, transparent); }
+.lib-ov-note.error .lib-ov-note-icon { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.lib-ov-note.error .lib-ov-note-text strong { color: var(--error); }
+/* 아주 좁은 개요(멀티라이브 옆 등) — 썸네일을 줄인다 */
+@container libov (max-width: 380px) { .lib-ov-card { --ov-thumb-h: 44px; padding: 14px; } }
+
+.clip-embed { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+

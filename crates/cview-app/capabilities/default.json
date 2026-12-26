@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "메인 창과 보조 창(플레이어·채팅·멀티채팅·통계·메뉴 막대) — 앱 명령, 이벤트 수신, 화면이 실제로 쓰는 창 조작만 허용한다. core:default 대신 쓰는 것만 나열한다: 이벤트(listen·unlisten·emit — api.js listen/listenHere, onResized), data-tauri-drag-region 의 끌기·두 번 눌러 최대화(start-dragging, internal-toggle-maximize), 전체 화면 표시(app.js isFullscreen), Windows 창 단추(window-controls.js minimize·toggleMaximize·close·isMaximized). 알림·딥 링크는 Rust 에서만 쓴다 — 알림 플러그인 init 스크립트가 창을 열 때 부르는 is_permission_granted(읽기)만 남긴다(없으면 처리 안 된 거부가 ui-health 오류로 쌓인다). 로그인 창(원격 nid.naver.com)에는 IPC 권한을 주지 않는다.",
+  "windows": [
+    "main",
+    "menubar",
+    "player-*",
+    "chat-*",
+    "multichat",
+    "stats"
+  ],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "notification:allow-is-permission-granted"
+  ]
+}

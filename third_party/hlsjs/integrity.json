@@ -1,0 +1,32 @@
+{
+  "version": "1.7.5-cview.7",
+  "file": "app-ui/player/hls.min.js",
+  "sha256": "851c731e4458ee3637e45f142cbd61b7ba86d04a75c5b161bb79ba8f8ad53cc2",
+  "source": "https://github.com/video-dev/hls.js/releases/tag/v1.7.5",
+  "upstreamTag": "v1.7.5",
+  "upstreamTarballSHA256": "7e82511eda264dfb61412e3a16338b6f4c43dc2138cea4552f62d9fb0c36280c",
+  "forkRevision": 7,
+  "configType": "fullMin",
+  "features": {
+    "USE_SUBTITLES": false,
+    "USE_ALT_AUDIO": false,
+    "USE_EME_DRM": false,
+    "USE_CMCD": false,
+    "USE_CONTENT_STEERING": false,
+    "USE_VARIABLE_SUBSTITUTION": false,
+    "USE_INTERSTITIALS": false,
+    "USE_IFRAMES": false
+  },
+  "patches": [
+    "0001-live-sync-reference.patch",
+    "0002-live-reload-reference.patch",
+    "0003-blocking-reload-policy.patch",
+    "0004-live-sync-stall-decay.patch",
+    "0005-load-unbuffered-tail-parts.patch",
+    "0006-abr-switch-video-codec.patch",
+    "0007-protect-in-flight-fragment.patch",
+    "0008-keep-fragment-on-level-switch.patch"
+  ],
+  "patchesSHA256": "c25f9fd01ce48d78cd039d488b6a77c9936f303383f22a9130a8c322a9f10cea",
+  "build": "bash scripts/build-hlsjs-fork.sh"
+}

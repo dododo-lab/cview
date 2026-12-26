@@ -1,0 +1,18 @@
+{
+  "upstreamRepository": "https://github.com/video-dev/hls.js",
+  "upstreamTag": "v1.7.5",
+  "upstreamVersion": "1.7.5",
+  "upstreamTarballSHA256": "7e82511eda264dfb61412e3a16338b6f4c43dc2138cea4552f62d9fb0c36280c",
+  "forkRevision": 7,
+  "configType": "fullMin",
+  "features": {
+    "USE_SUBTITLES": false,
+    "USE_ALT_AUDIO": false,
+    "USE_EME_DRM": false,
+    "USE_CMCD": false,
+    "USE_CONTENT_STEERING": false,
+    "USE_VARIABLE_SUBSTITUTION": false,
+    "USE_INTERSTITIALS": false,
+    "USE_IFRAMES": false
+  }
+}

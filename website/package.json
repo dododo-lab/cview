@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "python3 ../tools/website/preview.py",
+    "test": "node --test ../tools/website/release-data.test.mjs"
+  }
+}

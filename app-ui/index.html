@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CView</title>
+  <script>
+    // 첫 페인트 전에 테마를 정한다(설정 값은 js/theme.js 가 다시 맞춘다).
+    try { document.documentElement.dataset.theme = localStorage.getItem('cview.theme') || 'dark'; }
+    catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    // 모션 등급도 첫 페인트 전에 — 설정을 받기 전엔 '절약'이어도 시작 화면 로고가 튀어 오르고 반짝이다 끝 프레임으로 끊겼다(js/prefs-effects.js 가 다시 맞춘다).
+    try { var mq = localStorage.getItem('cview.motion'); if (mq === 'reduced' || mq === 'balanced' || mq === 'rich') document.documentElement.dataset.motion = mq; } catch (e) { /* 무시 */ }
+    // 보조 창(?w=player|chat|multichat|stats)은 사이드바 없이 한 화면만 그린다.
+    try { var w = new URLSearchParams(location.search).get('w'); if (w) document.documentElement.dataset.window = w; } catch (e) { /* 무시 */ }
+    // 플랫폼 — Windows 는 신호등 대신 화면 오른쪽 위에 창 단추(js/window-controls.js)를 그린다.
+    document.documentElement.dataset.platform = /Windows/.test(navigator.userAgent) ? 'windows' : (/Mac/.test(navigator.userAgent) ? 'macos' : 'other');
+    // Windows: 화면 단축키는 ⌘(metaKey) 기준으로 짜여 있다 — Ctrl 조합을 ⌘ 조합으로 읽게 한다(모든 처리기보다 먼저, 캡처 단계).
+    if (document.documentElement.dataset.platform === 'windows') {
+      // 대응: Ctrl → ⌘, Ctrl+Alt → ⌘⌥, Ctrl+Shift+Alt → ⌃⌘(Windows 에는 ⌘·⌃ 가 따로 없다), Ctrl+Tab 은 그대로.
+      // WebView2 의 브라우저 단축키(F5 문서 다시 불러오기·Ctrl+P 인쇄)는 앱에서 쓰지 않는다 — F5 는 문서를 통째로 다시 불러
+      // 시작 화면부터 다시 뜨고 재생이 끊겼다. F5 는 앱의 새로고침(보기 › 새로고침)으로, Ctrl+P 는 막는다.
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'F5' && !e.altKey && !e.shiftKey && !e.metaKey) {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('cview:menu', { detail: 'refresh' }));
+        } else if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'p' || e.key === 'P')) {
+          e.preventDefault();
+        }
+      }, true);
+      window.addEventListener('keydown', function (e) {
+        if (!e.ctrlKey || e.metaKey || e.key === 'Tab') return;
+        var def = function (k, v) { Object.defineProperty(e, k, { value: v }); };
+        def('metaKey', true);
+        if (e.shiftKey && e.altKey) { def('shiftKey', false); def('altKey', false); }
+        else def('ctrlKey', false);
+      }, true);
+    }
+    // 모듈 그래프가 실패하면 app.js의 catch와 onboarding.js의 타이머도 실행되지 않는다.
+    // 모듈에 의존하지 않는 이 감시가 일시적인 로딩 실패를 한 번 복구하고 무한 대기를 막는다.
+    (function () {
+      var key = 'cview.boot.retry.v1';
+      var finished = false;
+      var timer;
+      function entry() { return document.querySelector('script[type="module"][src="js/app.js"]'); }
+      function cleanup() {
+        clearTimeout(timer);
+        window.removeEventListener('error', onError, true);
+      }
+      function clearRetry() { try { sessionStorage.removeItem(key); } catch (e) { /* 저장소 차단 */ } }
+      function showFailure() {
+        if (!document.body) { document.addEventListener('DOMContentLoaded', showFailure, { once: true }); return; }
+        var splash = document.getElementById('splash');
+        if (splash) splash.remove();
+        var theme = document.documentElement.dataset.theme;
+        var light = theme === 'light' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        var box = document.createElement('div');
+        box.id = 'boot-error';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:16px system-ui;background:' + (light ? '#ffffff;color:#212327' : '#18191b;color:#f2f3f5');
+        var text = document.createElement('p');
+        text.textContent = '화면을 준비하지 못했습니다. 다시 불러와 주세요.';
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = '다시 불러오기';
+        retry.style.cssText = 'padding:12px 20px;border:0;border-radius:10px;background:#00b884;color:#05271f;font:inherit;cursor:pointer';
+        retry.addEventListener('click', function () { clearRetry(); location.reload(); });
+        box.append(text, retry);
+        document.body.append(box);
+        retry.focus();
+      }
+      function fail(reason) {
+        if (finished || !entry()) return;
+        finished = true;
+        cleanup();
+        console.error('CView 시작 모듈을 불러오지 못했습니다', reason);
+        try {
+          // 저장소를 쓸 수 없으면 자동 재시작하지 않는다. 반복 횟수를 잃고 재시작을 계속할 수 있다.
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, '1');
+            location.reload();
+            return;
+          }
+        } catch (e) { /* 수동 복구 화면으로 */ }
+        showFailure();
+      }
+      function onError(event) {
+        if (event.target === entry() || (event.target === window && event instanceof ErrorEvent)) fail('시작 모듈 오류');
+      }
+      window.__cviewBoot = {
+        // [54차 D] main() 실패도 같은 복구 화면으로 — 예전엔 10분 진행 막대 토스트라 만료되면 '다시 불러오기'까지 사라졌다.
+        showFailure: showFailure,
+        ready: function () {
+          // 제한 시간 뒤 늦게 도착한 모듈은 종료 중인 문서나 오류 화면 뒤에서 앱을 시작하지 않는다.
+          if (finished) return false;
+          finished = true;
+          cleanup();
+          clearRetry();
+          return true;
+        }
+      };
+      window.addEventListener('error', onError, true);
+      timer = setTimeout(function () { fail('시작 모듈 준비 시간 초과'); }, 8000);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/app-shell.css">
+  <link rel="stylesheet" href="css/app-home.css">
+  <link rel="stylesheet" href="css/app-refresh.css">
+  <link rel="stylesheet" href="css/app-viewer.css">
+  <link rel="stylesheet" href="css/app-library.css">
+  <link rel="stylesheet" href="css/app-chat.css">
+  <link rel="stylesheet" href="css/app-explore.css">
+  <link rel="stylesheet" href="css/app-chat-extras.css">
+  <link rel="stylesheet" href="css/app-features.css">
+  <link rel="stylesheet" href="css/app-overlay.css">
+  <link rel="stylesheet" href="css/app-platform.css">
+  <link rel="stylesheet" href="css/app-donations.css">
+  <link rel="stylesheet" href="css/app-support-hub.css">
+  <link rel="stylesheet" href="css/app-live-chat.css">
+  <link rel="stylesheet" href="css/multilive.css">
+  <link rel="stylesheet" href="css/motion.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/usage.css">
+  <link rel="stylesheet" href="css/live-studio.css">
+  <script>
+    // 모드 규칙 묶음 — CSS 의 `@media all { :root[data-motion|transparency="값"] … }` 묶음 중 지금 모드가 아닌 것을 끈다(media 'not all').
+    // 꺼진 모드의 규칙도 요소마다 맞춰 보느라(`:root[…] *` 는 요소마다 조상을 끝까지 거슬러 오른다) 시작·화면 전환 스타일 계산이 늘었다.
+    // 묶음 안 규칙은 모두 그 모드 속성으로 시작해 지금 모드가 아니면 어차피 맞지 않는다 — 끄고 켜도 계산 결과·겹침 순서는 같다.
+    // 이 스크립트는 스타일시트를 다 받은 뒤(첫 스타일 계산 전) 돈다. 모드가 바뀌면 prefs-effects.js 가 바로 부르고, 다른 곳에서 속성을 바꿔도 관찰자가 맞춘다.
+    (function () {
+      var root = document.documentElement, groups = null, GATE = /:root\[data-(?:motion|transparency)="[a-z]+"\]/g;
+      function scan() {
+        groups = [];
+        for (var i = 0; i < document.styleSheets.length; i++) {
+          var rules; try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
+          for (var j = 0; j < rules.length; j++) {
+            var r = rules[j];
+            if (!(r instanceof CSSMediaRule) || r.media.mediaText !== 'all' || !r.cssRules.length) continue;
+            var gates = [], ok = true;
+            for (var k = 0; k < r.cssRules.length && ok; k++) {
+              var sel = r.cssRules[k].selectorText, m = sel && sel.match(GATE);
+              if (!m || sel.indexOf(':root[data-') !== 0) ok = false;
+              else for (var n = 0; n < m.length; n++) if (gates.indexOf(m[n]) < 0) gates.push(m[n]);
+            }
+            if (ok) groups.push({ rule: r, gates: gates, on: true });
+          }
+        }
+      }
+      function sync() {
+        if (!groups) scan();
+        for (var i = 0; i < groups.length; i++) {
+          var g = groups[i], want = false;
+          for (var k = 0; k < g.gates.length && !want; k++) want = root.matches(g.gates[k]);
+          if (want !== g.on) { g.on = want; g.rule.media.mediaText = want ? 'all' : 'not all'; }
+        }
+        return groups.length;
+      }
+      window.__cviewSyncModeCss = sync;
+      try { sync(); new MutationObserver(function () { sync(); }).observe(root, { attributes: true, attributeFilter: ['data-motion', 'data-transparency'] }); } catch (e) { /* 묶음은 켜진 채(예전과 같다) */ }
+    })();
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <!-- [54차 D] 로고만 장식으로 숨기고 진행 막대·문구는 낭독기에 알린다(예전엔 스플래시 전체가 aria-hidden) -->
+  <div class="splash" id="splash">
+    <div class="splash-mark" aria-hidden="true">
+    <svg class="splash-logo" viewBox="140 140 744 744" aria-hidden="true">
+  <path class="sp-arc" fill="none" stroke="currentColor" stroke-width="108" stroke-linecap="round" d="M718 306 A291.33 291.33 0 1 0 718 718"/>
+  <path class="sp-play" fill="var(--brand-play)" stroke="var(--brand-play)" stroke-width="35" stroke-linejoin="round" d="M478 380 L703 512 478 644Z"/>
+    </svg>
+    </div>
+    <div class="splash-name" aria-hidden="true">C<span class="brand-play" aria-hidden="true">▶</span>View</div>
+    <div class="splash-bar" role="progressbar" aria-label="CView 시작" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4"><span></span></div>
+    <div class="splash-step" role="status" aria-live="polite">준비하는 중…</div>
+  </div>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="titlebar-strip" data-tauri-drag-region aria-hidden="true"></div>
+      <div class="brand-row" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region><span class="brand-mark"><img class="app-logo logo-light" src="img/logo-light.png" alt="" draggable="false"><img class="app-logo logo-dark" src="img/logo-dark.png" alt="" draggable="false"><svg class="brand-trace" viewBox="0 0 1024 1024" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="108" stroke-linecap="round" d="M718 306 A291.33 291.33 0 1 0 718 718"/></svg></span><span class="brand-name">C<span class="brand-play" aria-hidden="true">▶</span>View</span></div>
+      </div>
+      <button class="quick-search" data-tip="검색">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <span class="nav-label">검색</span><kbd></kbd>
+      </button>
+      <nav id="nav" aria-label="메뉴"></nav>
+      <div class="sidebar-live" id="sidebar-live" hidden></div>
+      <div class="sidebar-spacer"></div>
+      <div class="update-pill" id="update-pill" hidden></div>
+      <div class="account" id="account"></div>
+    </aside>
+
+    <main class="content" id="main-content">
+      <div class="content-drag" data-tauri-drag-region aria-hidden="true"></div>
+      <section class="page page-home" data-page="home" hidden>
+        <div class="home-ambient" aria-hidden="true"></div>
+        <header class="home-header" data-tauri-drag-region>
+          <div class="home-hello" data-tauri-drag-region>
+            <h1 class="home-greeting">안녕하세요</h1>
+            <p class="home-status"><span class="home-date"></span><span class="home-now"></span></p>
+          </div>
+          <div class="grow" data-tauri-drag-region></div>
+          <div class="segmented home-tabs" role="tablist" aria-label="홈">
+            <button class="seg" data-tab="live" role="tab">라이브 탐색</button>
+            <button class="seg" data-tab="report" role="tab">시청 리포트</button>
+          </div>
+          <form class="search-field home-search" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input type="search" placeholder="채널, 라이브 검색…" aria-label="채널, 라이브 검색" autocomplete="off" spellcheck="false">
+          </form>
+          <span class="home-fresh freshness"></span>
+          <button class="icon-btn round" data-action="refresh" title="새로고침" aria-label="새로고침">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          </button>
+        </header>
+        <div class="home-panels">
+          <div class="home-live-view"><div class="page-body"></div></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="following" hidden>
+        <header class="page-header" data-tauri-drag-region>
+          <h1 class="page-title">팔로잉</h1>
+          <span class="page-subtitle">팔로우한 채널과 최신 커뮤니티 글</span>
+          <div class="grow" data-tauri-drag-region></div>
+          <div class="segmented follow-tabs" role="tablist" aria-label="팔로잉 보기" hidden>
+            <button class="seg" data-ftab="live" data-tab="live" role="tab">방송 중</button>
+            <button class="seg" data-ftab="all" data-tab="all" role="tab">전체 채널</button>
+          </div>
+          <button class="icon-btn round" data-action="refresh" title="새로고침" aria-label="새로고침">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          </button>
+        </header>
+        <div class="page-body"></div>
+      </section>
+
+      <section class="page" data-page="popular" hidden>
+        <header class="page-header" data-tauri-drag-region>
+          <h1 class="page-title">방송&amp;클립</h1>
+          <span class="page-subtitle">시청자 많은 순</span>
+          <div class="grow" data-tauri-drag-region></div>
+          <button class="icon-btn round" data-action="refresh" title="새로고침" aria-label="새로고침">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          </button>
+        </header>
+        <div class="page-body"></div>
+      </section>
+
+      <section class="page" data-page="search" hidden>
+        <header class="page-header" data-tauri-drag-region>
+          <h1 class="page-title">검색</h1>
+          <form class="search-field" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input type="search" placeholder="채널, 라이브 검색…" aria-label="채널, 라이브 검색" autocomplete="off" spellcheck="false">
+          </form>
+        </header>
+        <div class="page-body"></div>
+      </section>
+
+      <section class="page" data-page="settings" hidden>
+        <header class="page-header" data-tauri-drag-region><h1 class="page-title">설정</h1><span class="page-subtitle">시청 · 채팅 · 멀티라이브 · 앱 동작</span></header>
+        <div class="page-body"></div>
+      </section>
+
+      <!-- 시청 화면: 플레이어 영역 + 채팅 패널 -->
+      <section class="viewer" id="viewer" hidden>
+        <div class="viewer-main">
+          <header class="page-header viewer-header" data-tauri-drag-region>
+            <h1 class="page-title">라이브</h1>
+          </header>
+          <div class="player-stage">
+            <!-- 영상 위 위쪽 오버레이(치지직식): 채널·제목·바로 전환·창 동작 -->
+            <div class="stage-top">
+              <button type="button" class="viewer-avatar" title="채널 정보" aria-label="채널 정보"></button>
+              <div class="viewer-title">
+                <div class="title ellipsis"></div>
+                <div class="meta ellipsis"></div>
+              </div>
+              <button class="icon-btn" id="viewer-close" title="닫기" aria-label="시청 화면 닫기">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+            <!-- src 는 처음 열 때 넣는다(viewer.js ensurePlayerPage) — 부팅·보조 창마다 플레이어 문서(~800KB)를 띄우지 않게 -->
+            <iframe id="player-frame" data-src="player/player.html" title="플레이어" allow="autoplay; fullscreen"></iframe>
+            <div class="player-overlay" role="status" aria-live="polite" hidden><div class="spinner"></div><span></span></div>
+          </div>
+          <div class="player-controls">
+            <button class="icon-btn" id="mute" title="음소거 해제" aria-label="음소거 해제"></button>
+            <input type="range" id="volume" min="0" max="100" value="100" aria-label="볼륨">
+            <span class="player-status"></span>
+            <div class="grow"></div>
+            <button class="icon-btn" id="reload" title="다시 연결" aria-label="다시 연결">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+            </button>
+            <button class="icon-btn" id="fullscreen" title="전체 화면" aria-label="영상 전체 화면">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+          </div>
+        </div>
+        <section class="chat" aria-label="채팅">
+          <header class="chat-header">
+            <strong>채팅</strong>
+            <span class="chat-state">연결 끊김</span>
+          </header>
+          <div class="chat-notice" hidden></div>
+          <div class="chat-list"></div>
+          <form class="chat-input">
+            <input type="text" maxlength="100" placeholder="채팅을 입력하세요…" autocomplete="off">
+            <button class="btn primary" type="submit">채팅</button>
+          </form>
+        </section>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

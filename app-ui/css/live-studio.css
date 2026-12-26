@@ -1,0 +1,1389 @@
+/* 목록 · 시청 · 멀티라이브. 기존 테마와 확대 설정을 공유한다. */
+/* 단추는 공용 모양을 쓴다 — 배치·범위는 세그먼트(.segmented), 켜고 끄는 도구는 툴바 단추(.ml-tb-icon), 채널 줄은 아래 .studio-pick. */
+/* 라이브·멀티라이브의 공통 면 — 카드·정보·채팅·믹서가 같은 바탕과 1px 선을 쓰고, 그림자는 떠 있는 메뉴·서랍에만 둔다.
+   메인(민트)·채팅(--air-chat)·소리(--air-audio)는 서로 다른 색이다 — 채널 고유색은 얼굴 고리와 번호에만 남는다. */
+.page-multilive {
+  --air-panel: var(--surface-base); --air-line: var(--border-subtle); --air-edge: inset 0 0 0 1px var(--air-line);
+  --air-chat: #99caff; --air-audio: #ffcf77;
+}
+:root[data-theme="light"] .page-multilive { --air-chat: #1559a7; --air-audio: #905200; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .page-multilive { --air-chat: #1559a7; --air-audio: #905200; }
+}
+.studio-bar, .studio-multi, .studio-watch, .studio-mixer {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+/* 채널 고르기(열린 채널 목록·믹서의 이름) — 사이드바에서 고른 메뉴와 같은 면. 누름은 motion.css 의 넓은 줄과 같다. */
+.studio-pick { min-width: 0; text-align: left; color: var(--text-secondary); background: transparent; border-radius: var(--radius-ms); transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.studio-pick:hover { background: var(--hover); color: var(--text-primary); }
+.studio-pick.active { background: var(--primary-dim); color: var(--primary-text); font-weight: 600; }
+.studio-pick :is(strong, b) { font-weight: 700; } /* bolder 는 고른 줄(600)에서 900 이 된다 */
+.studio-pick:focus-visible { outline-offset: -2px; } /* 스크롤되는 칸이라 바깥 테두리는 잘린다 */
+@media (forced-colors: active) { /* 바탕색이 지워져도 켜진 도구·고른 줄이 보이게(사이드바의 고른 메뉴와 같은 표시) */
+  :is(.ml-tb-icon, .studio-pick).active:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; } /* 초점 테두리는 그대로 둔다 */
+}
+.live-scroll { container: catalog / inline-size; }
+.live-tools { padding-block: 6px; gap: 10px; margin-bottom: 10px; }
+.live-tools .follow-find { min-width: 145px; }
+:is(.live-tools, .follow-tools) .chips { display:flex; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:4px; margin-inline:-4px; flex-grow:1; } /* 초점 테두리 자리만큼 밖으로 — 첫 칩이 위 도구 줄과 같은 선에서 시작한다 */
+:is(.live-tools, .follow-tools) .chips > * { flex:none; }
+.live-sec :is(.grid[data-live-grid],.live-sk-grid) { grid-template-columns: repeat(auto-fill,minmax(min(100%,var(--live-col,238px)),1fr)); gap:var(--live-gap,22px 16px); }
+:root.compact .live-sec { --live-col:210px; --live-gap:12px; }
+.live-sec .card .thumb { border-radius:var(--radius-md); }
+.live-sec .card .card-body { padding-top: 10px; }
+.live-sec .card .card-title { font-weight: 650; }
+.live-sec .card-ml-add { opacity: 1; }
+.live-sec-act { display:flex; align-items:center; gap:4px; }
+.live-sec .section-title .count { color: var(--primary-text); }
+.live-sec .recent-item { padding: 9px; }
+.live-sec .recent-item .avatar { width: 32px; height: 32px; }
+.live-sec .recent-row { display:flex; overflow-x:auto; padding:5px; margin-inline:-5px; scrollbar-width:thin; }
+.live-sec .recent-item { flex: 1 0 146px; min-width:0; }
+@container catalog (min-width: 988px) {
+  [data-catalog="cards"] .page-body:has([data-live-sec="recent"]:not([hidden])) {
+    display:grid; grid-template-columns:196px minmax(0,1fr); column-gap:24px; align-items:start;
+  }
+  [data-catalog="cards"] [data-live-sec="recent"] { grid-column:1; grid-row:1 / span 3; border-right:1px solid var(--border-subtle); padding-right:14px; }
+  [data-catalog="cards"] .recent-row { display:grid; grid-template-columns:1fr; gap:8px; }
+  [data-catalog="cards"] .page-body:has([data-live-sec="recent"]:not([hidden])) > :not([data-live-sec="recent"]) { grid-column:2; }
+  [data-catalog="cards"] [data-live-sec="recent"]:not([hidden]) + .live-sec,
+  [data-catalog="cards"] [data-live-sec="follow"][hidden] + .live-sec { margin-top:0; }
+}
+[data-catalog="rows"] .live-sec :is(.grid[data-live-grid],.live-sk-grid) { grid-template-columns:minmax(0,1fr); gap:0; }
+[data-catalog="rows"] .live-sk-grid .sk-card { display:grid; grid-template-columns:125px minmax(0,1fr); gap:8px 18px; align-content:center; padding:9px; }
+[data-catalog="rows"] .live-sk-grid .thumb-sk { grid-row:1 / span 2; }
+[data-catalog="rows"] .live-sk-grid .line:nth-child(2) { align-self:end; }
+[data-catalog="rows"] .card { display:flex; align-items:center; gap:18px; padding:9px; border-bottom:1px solid var(--border-subtle); border-radius:0; }
+[data-catalog="rows"] .card:hover { background:var(--hover); transform:none; }
+[data-catalog="rows"] .card .thumb { flex:none; width:125px; overflow:visible; background:none; box-shadow:none; }
+[data-catalog="rows"] .card .thumb > :is(img,.thumb-preview), [data-catalog="rows"] .card .thumb::after { border-radius:var(--radius-ms); }
+[data-catalog="rows"] .card .card-body { flex:1; min-width:0; padding:0; align-items:center; }
+[data-catalog="rows"] .card-text { flex:1; }
+[data-catalog="rows"] .badge-live { display:none; }
+[data-catalog="rows"] .thumb .badge-uptime { bottom:4px; right:4px; left:auto; }
+[data-catalog="rows"] .thumb .badge-new { top:4px; left:4px; }
+[data-catalog="rows"] .thumb .badge-adult { top:4px; right:4px; }
+/* 좁은 목록은 125px 그림 안에 다 담는다 — 시청자는 아래, 경과는 왼쪽 위(방금 시작한 방송은 NEW 가 대신한다). */
+@container catalog (max-width: 619.98px) {
+  [data-catalog="rows"] .thumb .badge-viewers { left:4px; bottom:4px; }
+  [data-catalog="rows"] .thumb .badge-uptime { top:4px; left:4px; right:auto; bottom:auto; }
+  [data-catalog="rows"] .thumb .badge-new ~ .badge-uptime { display:none; }
+  [data-catalog="rows"] .thumb .badge-adult { top:auto; bottom:4px; }
+}
+@container catalog (min-width: 620px) {
+  [data-catalog="rows"] .card { padding-right:200px; }
+  [data-catalog="rows"] .thumb .badge-viewers { left:calc(100cqi - 189px); top:50%; bottom:auto; transform:translateY(-50%); background:none; color:var(--text-primary); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  [data-catalog="rows"] .thumb .card-ml-add { right:auto; left:calc(100cqi - 65px); top:50%; translate:0 -50%; background:var(--surface-elevated); color:var(--primary-text); }
+  [data-catalog="rows"] .thumb .card-ml-add:hover { background:var(--primary); color:var(--on-primary); }
+}
+@container catalog (max-width: 539.98px) { [data-feature-step], .studio-feature-count { display:none; } }
+.studio-feature-count { min-width:34px; text-align:center; padding-inline:2px; font-size:var(--fs-footnote); font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-secondary); white-space:nowrap; }
+@container catalog (min-width: 540px) {
+  .live-sec.featured .card:first-child { grid-column:1/-1; isolation:isolate; min-height:clamp(240px,31cqi,420px); display:flex; align-items:flex-end; }
+  .live-sec.featured .card:first-child .thumb { position:absolute; inset:0; aspect-ratio:auto; }
+  .live-sec.featured .card:first-child .thumb > img { object-position:50% 38%; }
+  .live-sec.featured .card:first-child .card-body {
+    position:relative; width:100%; background:linear-gradient(transparent,rgba(4,6,12,.95)); color:white;
+    padding:85px 30px 42px; border-radius:var(--radius-md); pointer-events:none; align-items:center;
+  }
+  .live-sec.featured .card:first-child .card-title { font-size:clamp(var(--fs-headline),3cqi,var(--fs-hero)); line-height:1.23; text-shadow:0 1px 6px #000; }
+  .live-sec.featured .card:first-child :is(.card-meta,.category) { font-size:var(--fs-body); color:white; }
+  .live-sec.featured .card:first-child .card-avatar { pointer-events:auto; }
+}
+@media(max-height:700px){
+  .live-sec .section-head { margin-bottom:5px; }
+  .live-sec:not([hidden]) ~ .live-sec { margin-top:14px; }
+  .live-sec .recent-item { padding:6px 10px; }
+  .live-tools { margin-bottom:6px; gap:6px; }
+}
+.studio-bar { flex:none; padding:7px 4px 0; overflow-x:auto; scrollbar-width:thin; gap:14px; }
+.studio-bar > div { flex:none; }
+.studio-status { margin-left:auto; color:var(--text-secondary); font-size:var(--fs-footnote); padding-right:6px; font-variant-numeric:tabular-nums; }
+.page-multilive.as-watch .studio-multi, .page-multilive:not(.as-watch) .studio-watch,
+.studio-rail[hidden],.studio-mixer[hidden],.studio-bar button[hidden] { display:none; }
+.studio-number { background:var(--ml-ring); color:#111; border-radius:var(--radius-xs); padding:2px 6px; }
+.studio-rail { width:clamp(150px,15vw,232px); overflow-y:auto; padding:4px 10px 8px 0; border-right:1px solid var(--border-subtle); flex:none; }
+.ml-body:fullscreen :is(.studio-rail,.studio-mixer),.watch-wide .studio-rail { display:none; }
+.page-multilive.as-watch:not(.watch-wide) .ml-main > .ml-stage { max-height:calc(100% - 68px); }
+.page-multilive.as-watch:not(.watch-wide) .ml-body:fullscreen .ml-main > .ml-stage { max-height:none; }
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) .ml-pane-bar {
+  visibility:visible; opacity:1; transform:none;
+}
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) .ml-pane-bar :is(button,input,.ml-vol) { pointer-events:auto!important; }
+.page-multilive[data-studio="cinema"]:not(.as-watch) .ml-pane-tag { height:30px; border-radius:var(--radius-sm); gap:10px; padding:0 10px 0 5px; background:#110f19db; }
+.page-multilive[data-studio="cinema"]:not(.as-watch) .ml-pane-tag > :is(img,i) { width:20px; height:20px; }
+.page-multilive[data-studio="cinema"]:not(.as-watch) .ml-pane-tag > .studio-number { position:absolute; left:18px; bottom:3px; z-index:1; min-width:14px; height:14px; padding:0 3px; border-radius:var(--radius-pill); font-size:var(--fs-micro); line-height:1; text-shadow:none; box-shadow:0 0 0 2px #110f19; }
+.page-multilive:not(.as-watch) .ml-pane, .page-multilive .ml-chat { border-radius:var(--radius-md); }
+/* 믹서 — 채널마다 이름·소리 단추·음량 한 묶음. 음량 선은 패인 막대의 것(.ml-vol)을 펼친 채로 쓴다. */
+.studio-mixer {
+  /* 음량 선은 페이지 면 위라 설정 슬라이더(.air-range)와 같은 Air 홈 — 채운 쪽 브랜드색, 나머지 테두리색, 손잡이는 면 + 브랜드 테두리 */
+  --text-on-media:var(--text-primary); --ml-media-accent:var(--primary-text); --vol-fill:var(--primary); --vol-rest:var(--border);
+  flex:none; overflow-x:auto; scrollbar-width:thin; margin-top:8px; padding:10px; gap:8px;
+  background:var(--air-panel); box-shadow:var(--air-edge); border-radius:var(--radius-lg);
+}
+.studio-mixer:not([hidden]) { animation:mo-pop-up var(--dur-3) var(--ease-out) backwards; }
+.studio-mix { flex:1 0 120px; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 4px; }
+.studio-mix > .studio-pick { display:flex; align-items:center; gap:8px; height:30px; padding:0 8px 0 4px; font-size:var(--fs-footnote); }
+.studio-mix .ml-vol { grid-column:1/-1; gap:8px; padding-inline:4px; transition:opacity var(--dur-2) var(--ease-out); }
+.studio-mixer .studio-mix .ml-vol .ml-vol-range { height:32px; flex:1; min-width:0; width:100%; margin:0; opacity:1; }
+.studio-mixer .ml-vol .ml-vol-range::-webkit-slider-thumb { width:14px; height:14px; background:var(--surface-base); border:1.5px solid var(--primary-text); box-shadow:var(--shadow-sm); }
+.studio-mix-value { flex:none; width:34px; text-align:right; color:var(--text-secondary); font-size:var(--fs-tiny); font-variant-numeric:tabular-nums; }
+/* 들리지 않는 채널은 음량 선과 숫자를 가라앉힌다 */
+.studio-mix [data-listen]:not(.active) ~ .ml-vol { --text-on-media:var(--text-tertiary); --vol-fill:var(--text-tertiary); }
+.studio-mix [data-listen]:not(.active) ~ .ml-vol .studio-mix-value { color:var(--text-tertiary); }
+@media(max-width:1100px) {
+  .studio-rail { width:150px; }
+}
+/* 화면 폭(.w-lt870)으로 — 사이드바를 편 1,000px 안팎의 창에서는 목록과 채팅 사이 영상이 245px 까지 줄었다 */
+.page-multilive.w-lt870 .studio-rail { display:none; }
+@media(max-width:860px){
+  .studio-bar .studio-status { display:none; }
+  .studio-mixer { padding:8px; margin-top:6px; gap:10px; }
+  .studio-mix { flex:1 0 108px; }
+}
+
+/* 접은 채팅을 펼치는 단추(.chat-reopen, 오른쪽 아래) — 단독 보기는 영상 아래 '채널 홈·구독' 단추를, 믹서를 열면 마지막 채널의 음량을 덮어
+   누를 수 없었다(배율 150%·좁은 창). 단독 보기는 영상 오른쪽 위 단추 줄 아래로, 믹서는 그 높이만큼 위로 비킨다. */
+.page-multilive.as-watch .ml-body:not(:fullscreen) > .chat-reopen { top:56px; bottom:auto; }
+.page-multilive.studio-mixing .ml-body:not(:fullscreen) > .chat-reopen { bottom:148px; }
+/* 단독 보기에서 좁은 창에 연 채팅(.narrow-open) — 영상 칸을 위에서 아래까지 덮어 더 보기·닫기와 설정·전체 화면 단추를 누를 수 없었다.
+   '영상 위 채팅'(multilive.css)과 같은 자리(위 단추 줄·아래 막대 사이)에 둔다. 영상이 아주 낮으면 160px 은 지킨다. */
+.page-multilive.as-watch .ml-body:not(.chat-overlay) > .ml-chat.narrow-open { top:74px; bottom:auto; height:max(160px, calc(var(--ml-stage-h, 100%) - 134px)); }
+/* 도구 막대의 '채팅'이 보이는 넓은 창 — 마지막 영상 위에 겹쳐 뜨지 않게 걷는다. 채팅을 키보드로 접으면 초점이 이리로 오므로 그때는 보인다. */
+.page-multilive.bar-open:not(.as-watch) .ml-body:not(:fullscreen) > .chat-reopen:not(:focus-visible) { opacity:0; pointer-events:none; }
+.page-multilive.as-watch .ml-body.pane-menu-open > .chat-reopen { visibility:hidden; }   /* 열린 패인 메뉴를 가리지 않게(ml-pane-controls.js) — :has() 로 보면 패인의 글자 하나에도 무대 전체 스타일을 다시 계산했다 */
+
+/* 단독·멀티라이브 모두 제목부터 채널 추가까지 한 줄. 좁은 창은 제어 메뉴로 접는다.
+   줄 안의 단추는 모두 30px — 옆의 채널 추가·더 보기와 같다. */
+.ml-header.ph-compact .segmented.live-mode-seg { padding:2px; }
+.ml-header.ph-compact .segmented.live-mode-seg .seg { padding:0 8px; gap:4px; }
+.ml-header .studio-watch, .ml-header .studio-multi { gap:4px; }
+@container ml-header (min-width:1260px) { .ml-header .studio-watch, .ml-header .studio-multi { gap:8px; } }
+.ml-header .studio-bar .segmented { flex:none; height:30px; padding:2px; align-items:stretch; margin-right:4px; }
+.ml-header .studio-bar .seg { padding:0 10px; font-size:var(--fs-footnote); font-weight:600; white-space:nowrap; }
+.ml-header .studio-toggle.btn { height:30px; padding:0 12px; font-size:var(--fs-footnote); line-height:1; align-items:center; }
+.studio-toggle.btn[aria-expanded="true"] { background-color:var(--active); }
+.studio-toggle.btn { display:none; }
+/* 도구 폭만큼은 지킨다(글꼴마다 한글 폭이 달라 숫자로 두면 옆의 채널 칩과 겹친다) — 긴 방송 제목은 남은 자리만 쓴다 */
+.page-multilive.as-watch .ml-header > .studio-bar { flex:1 0 auto; }
+.page-multilive.as-watch .ml-header .studio-status { flex:1 1 auto; width:0; text-align:right; }
+.ml-header > .studio-bar {
+  flex:1 1 0; padding:0 0 0 8px; border-left:1px solid var(--border);
+  overflow:visible; gap:8px;
+}
+.ml-header .studio-status { min-width:0; }
+@container ml-header (max-width:1200px) {
+  .ml-header .studio-status { display:none; }
+  .ml-header .studio-bar :is(.seg,.ml-tb-text) { padding-inline:8px; font-size:var(--fs-footnote); }
+}
+@container ml-header (max-width:1040px) {
+  .page-multilive .ml-header .studio-toggle.btn { display:inline-flex; flex:none; margin-right:auto; }
+  .ml-header > .studio-bar { display:none; }
+  /* 면·여닫는 움직임은 더 보기 메뉴(.ml-more-menu)와 같다 */
+  .ml-header > .studio-bar:is(.expanded,.leaving) {
+    display:flex; position:absolute; left:8px; right:auto; top:calc(100% + 4px); z-index:5;
+    width:min(410px,calc(100% - 16px)); padding:10px; background:var(--surface-popover);
+    border:1px solid var(--border-subtle); border-radius:var(--radius-md); box-shadow:var(--shadow-lg);
+    transform-origin:top left; animation:mo-pop-down var(--dur-2) var(--ease-out) backwards;
+  }
+  .ml-header > .studio-bar.leaving { animation:mo-menu-out var(--dur-1) var(--ease-in) both; pointer-events:none; }
+  .ml-header :is(.studio-multi,.studio-watch) { flex:1; flex-wrap:wrap; gap:6px; }
+  .ml-header .studio-bar :is(.seg,.ml-tb-text) { padding-inline:11px; font-size:var(--fs-footnote); }
+}
+@container ml-header (max-width:550px) {
+  .page-multilive .ml-header :is(.ph-text,.ml-count) { display:none; }
+  .ml-header .studio-toggle.btn { padding-inline:7px; }
+}
+
+/* 한 줄 도구 모음은 자주 쓰는 동작을 아이콘으로, 펼친 메뉴는 이름과 함께 표시한다. */
+.page-multilive .ml-header { gap:8px; padding-block:10px; }
+.page-multilive .ml-toolbar { gap:8px; }
+/* 고른 배치 — 글자와 그림은 앱의 다른 탭처럼 브랜드 글자색(controls.css), 굵기로 한 번 더 구분한다. 두 묶음(보기 전환·배치)이 같은 홈과 판을 쓴다. 높이 30px 는 옆 단추와 같다. */
+.page-multilive .ml-header .segmented:is(.live-mode-seg,[role="group"]) { --seg-track:var(--surface-elevated); --seg-track-edge:var(--border-subtle); --seg-thumb:var(--surface-base); }
+.page-multilive .ml-header .segmented:is(.live-mode-seg,[role="group"]) .seg.active { font-weight:650; }
+.page-multilive .ml-header .segmented:is(.live-mode-seg,[role="group"]) .seg.active svg { color:var(--primary-text); }
+.page-multilive .ml-header :is(.live-mode-seg .seg,.studio-icon) svg { width:16px; height:16px; }
+@media (min-width:1400px) {
+  /* 오른쪽은 도구 묶음의 여백 10px 를 더해 16px, 묶음 사이는 채널 추가의 왼쪽 여백 2px 를 더해 12px */
+  .page-multilive .ml-header { gap:10px; padding-inline:16px 6px; }
+}
+.studio-icon .glyph-play, .studio-icon.resume .glyph-pause, .studio-icon span { display:none; }
+.studio-icon.resume .glyph-play { display:block; }
+@container ml-header (max-width:1040px) {
+  .ml-header .studio-icon:not([hidden]) { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 11px; font-size:var(--fs-footnote); font-weight:600; }
+  .ml-header .studio-icon span { display:inline; }
+  .ml-header .studio-bar :is(.studio-multi,.studio-watch) { gap:5px; }
+}
+
+/* 방송 화면과 조작부는 같은 패인 안에서 크기만 나눈다. 시네마는 영상을 가리지 않게 — 평소엔 이름표만, 가리키면 막대가 영상 위로 나온다. */
+.page-multilive { --ml-bar-h:42px; } /* ml-shared.js PANE_BAR_H 와 같은 값 */
+.studio-caption, .studio-audience { display:none; }
+.page-multilive .ml-body { gap:0; margin-top:0; padding-top:10px; } /* 머리줄과의 간격은 여기 한 번만(예전 8 + 10) */
+.page-multilive .ml-body > .ml-addbar { top:10px; } /* 서랍 위 끝을 채팅과 맞춘다 */
+.page-multilive .studio-rail { margin-right:12px; }
+/* 영상–채팅 간격 — 예전엔 무대 칸 여백 4px + 칸 사이 gap 12px 가 너비 손잡이 양옆에 두 번 들어가 28px 였다(사용자 요청 2026-12-21: 더 좁게).
+   지금은 페이지 바깥 여백(--sp-sm 8px)과 같은 8px 하나 — 무대 칸 margin 이 그 자리를 갖고, 너비 손잡이(8px)는
+   그 틈에 꼭 맞게 겹쳐(왼쪽 margin -8px, 자리는 차지하지 않는다) 가운데 막대가 틈 한가운데에 선다.
+   채팅을 접었거나(.collapsed) 좁은 창에서 영상 위에 겹쳐 열었을 때(.narrow-open)는 옆에 채팅이 없으니 영상이 바깥 여백까지 —
+   예전엔 접어도 4px 이 남아 오른쪽 여백(12px)이 왼쪽(8px)과 달랐다. */
+.page-multilive .ml-body { --ml-chat-gap:var(--sp-sm, 8px); }
+.page-multilive .ml-body > .ml-main { margin-right:var(--ml-chat-gap); }
+.page-multilive .ml-body > .chat-splitter { width:var(--ml-chat-gap); margin:0 0 0 calc(-1 * var(--ml-chat-gap)); }
+.page-multilive .ml-body:is(.chat-overlay, .chat-hidden) > .ml-main,
+.page-multilive .ml-body:has(> .ml-chat:is(.collapsed, .narrow-open)) > .ml-main { margin-right:0; }
+/* 손잡이 막대 — 틈 가운데 2px, 위아래를 모서리 둥글기만큼 비워 영상·채팅의 둥근 모서리 밖으로 삐져나오지 않게.
+   가리키면 가운데에 짧은 알약 손잡이가 함께 떠 '끌 수 있다'가 보인다(초점·끄는 중에도). */
+.page-multilive .ml-body > .chat-splitter::after { left:calc(50% - 1px); top:var(--radius-lg, 12px); bottom:var(--radius-lg, 12px); border-radius:1px; }
+.page-multilive .ml-body > .chat-splitter::before {
+  content:""; position:absolute; left:calc(50% - 2px); top:50%; width:4px; height:28px; margin-top:-14px; border-radius:2px;
+  background:var(--primary); opacity:0; transition:opacity .15s var(--ease-out); pointer-events:none;
+}
+.page-multilive .ml-body > .chat-splitter:is(:hover, :focus-visible)::before, .page-multilive .ml-body.resizing > .chat-splitter::before { opacity:1; }
+.page-multilive .ml-body > .chat-splitter:focus-visible::before { background:var(--primary-text); }
+/* 옆에 놓인 채팅만 — 영상 위에 겹친 채팅은 투명도 설정을 따른다(multilive.css). 테두리는 outline 이라 채널 색 그림자와 함께 보인다. */
+:where(.page-multilive .ml-body:not(.chat-overlay)) > .ml-chat:not(.collapsed) { background:var(--surface-base); outline:1px solid var(--air-line); outline-offset:-1px; }
+.page-multilive .ml-chat .chat-header { min-height:46px; padding-inline:14px; border-bottom:1px solid var(--border-subtle); }
+/* 도킹 채팅 — 단독 보기와 멀티라이브가 같은 면·머리·입력 줄을 쓴다. 영상 위 채팅은 자기 투명도와 촘촘한 치수를 지킨다. */
+.page-multilive .ml-body:not(.chat-overlay) > .ml-chat { border-radius:var(--radius-lg); --cs-canvas:var(--air-panel); }
+.page-multilive .ml-body:not(.chat-overlay) > .ml-chat:not(.narrow-open) { box-shadow:none; }
+.page-multilive .ml-body:not(.chat-overlay) > .ml-chat .chat-header { min-height:54px; padding-inline:16px; }
+/* 작은 창에서도 채널명·연결 상태가 함께 보이도록 단추 크기는 두고 빈틈만 줄인다. */
+@container chatpanel (max-width: 319px) {
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat .chat-header { gap:4px; padding-inline:8px; }
+  /* 채널명이 있을 때만 중복 제목을 접는다. 영역의 낭독 이름은 그대로 '채팅'. */
+  .page-multilive .ml-body:not(.chat-overlay) .ml-chat .chat-header:has(> .ml-chat-target:not([hidden])) > strong { display:none; }
+}
+/* 채널 이름이 길어도 '연결됨'은 자르지 않는다 — 340px 칸에서 점과 '…'만 남았다. 이름이 먼저 준다. */
+.page-multilive .ml-body:not(.chat-overlay) .ml-chat .chat-header:not(.tools-open) .chat-state.ok { flex:none; }
+.page-multilive .ml-chat .chat-input { padding:10px; }
+.page-multilive .ml-chat .chat-input input { border-radius:var(--radius-ms); min-height:34px; }
+.page-multilive .ml-body:not(.chat-overlay) > .ml-chat .chat-input { padding:12px; }
+.page-multilive .ml-body:not(.chat-overlay) > .ml-chat .chat-input input[type="text"] { min-height:42px; }
+/* 좁은 칸은 옆 여백을 줄여 안내 문구 자리를 낸다 — app-live-chat.css 에 두었을 때는 바로 위 padding(같은 특이도·뒤 파일)에 져 걸리지 않았다. */
+@container chatpanel (max-width: 300px) { .page-multilive .ml-body .ml-chat.ml-chat .chat-input { padding-inline:6px; } }
+.page-multilive.watch-wide .ml-body.chat-overlay .ml-chat {
+  top:auto; bottom:68px; height:clamp(165px,43%,420px);
+}
+.page-multilive .ml-body:fullscreen { padding:0; }
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-main > .ml-stage {
+  aspect-ratio:auto; height:calc(56.25cqi + 44px); max-height:calc(100% - 84px);
+}
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) iframe { height:calc(100% - 44px); }
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) .ml-pane-bar {
+  height:44px; padding:4px 12px; background:linear-gradient(105deg,#172829 0,#15191f 38%,#1b2029); border-top:1px solid rgba(255,255,255,.09); gap:4px; transition:none;
+}
+/* 채널별 라이브의 재생·음량·라이브 복귀. 영상 위에서는 두 테마 모두 같은 대비를 유지한다. */
+@media (forced-colors: none) {
+  /* 시청 중인 탭과 채팅 대상에 같은 색을 쓴다. 탭 폭과 이동 거리는 유지한다. */
+  .page-multilive.as-watch .ml-watch-picker {
+    --seg-thumb: var(--primary-dim);
+    --seg-thumb-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-text) 22%, transparent);
+  }
+  /* 24px 탭 안에서 아바타와 닫기 버튼의 외곽선을 같은 자리에 맞춘다. */
+  .as-watch .ml-watch-picker .ml-watch-tab.active :is(.ml-watch-av img, .ml-watch-dot, .ml-watch-close) {
+    box-shadow: 0 0 0 1px var(--surface-base), 0 0 0 2px var(--primary);
+  }
+  .as-watch .ml-watch-picker .ml-watch-chip.active { font-weight: 700; }
+  .as-watch .ml-watch-picker .ml-watch-chip:focus-visible {
+    outline: 2px solid var(--primary-text); outline-offset: -1px;
+  }
+  .page-multilive .ml-body:not(.chat-overlay) .ml-chat .chat-header .ml-chat-target {
+    color: var(--primary-text); font-size: var(--fs-caption); font-weight: 700;
+  }
+  .page-multilive .ml-body:not(.chat-overlay) .ml-chat .chat-header .chat-state.ok {
+    color: var(--primary-text); background: var(--primary-dim);
+  }
+  .page-multilive .ml-body:not(.chat-overlay) .ml-chat .chat-header .chat-state.ok:not(:empty)::before {
+    content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: currentColor; margin-right: 4px; vertical-align: .15em;
+  }
+  .page-multilive.as-watch .ml-watch-info .mwi-avatar.live { background: var(--primary); }
+  .as-watch .ml-watch-info .mwi-name h2 { font-weight: 700; }
+  .as-watch .ml-watch-info .mwi-title { font-weight: 600; }
+  .as-watch .ml-watch-info .mwi-pill-cat {
+    background: var(--primary-dim); color: var(--primary-text); box-shadow: none;
+  }
+  .as-watch .ml-single-target {
+    --watch-popup: #181e27;
+    --watch-edge: rgb(255 255 255 / 18%);
+    --watch-selected: #203e39;
+  }
+  .as-watch .ml-single-target .ml-pane-bar {
+    --vol-fill: color-mix(in srgb, var(--media-accent) 58%, white);
+    --vol-pop-bg: var(--watch-popup);
+    --vol-pop-line: var(--watch-edge);
+  }
+  .as-watch .ml-single-target .ml-pane-bar [data-mp="play"] {
+    color: var(--vol-fill); background: var(--watch-selected); border-radius: 50%;
+  }
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar [data-mp="play"] {
+    color: var(--on-media-accent); background: var(--vol-fill);
+  }
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar [data-mp="play"]:is(:hover, :focus-visible) {
+    background: white;
+  }
+  .as-watch .ml-single-target .ml-pane-bar .ml-pane-btn:not([data-mp="play"]) {
+    border-radius: var(--radius-sm);
+  }
+  .as-watch .ml-single-target .ml-pane-bar .ml-pane-btn:focus-visible {
+    outline: 2px solid white; outline-offset: 1px;
+  }
+  .as-watch .ml-single-target .ml-pane-bar [data-mp="play"]:is(:hover, :focus-visible) {
+    background: var(--vol-fill); color: var(--on-media-accent);
+  }
+  /* 열린 메뉴의 출발점과 선택된 항목을 같은 색으로 연결한다. */
+  .as-watch .ml-single-target :is([data-mp="gear"], [data-mp="more"])[aria-expanded="true"] {
+    color: var(--ml-media-accent);
+    background: var(--watch-selected);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 15%);
+  }
+  .as-watch .ml-single-target .ml-pane-menu {
+    background: var(--watch-popup);
+    border-color: var(--watch-edge);
+    border-radius: var(--radius-md);
+    box-shadow: 0 2px 5px rgb(0 0 0 / 20%), 0 12px 32px rgb(0 0 0 / 32%);
+  }
+  .as-watch .ml-single-target .ml-pane-menu :is(.ml-menu-head, .ml-menu-label, .ml-menu-note) {
+    color: #b9c5d6;
+  }
+  .as-watch .ml-single-target .ml-pane-menu .ml-menu-item.active {
+    background: var(--watch-selected);
+    color: var(--ml-media-accent);
+  }
+  .as-watch .ml-single-target .ml-pane-menu .ml-menu-item.active:is(:hover, :focus-visible) {
+    background: #2a5048;
+  }
+  /* 기존 간격 안에만 그려 단추 위치와 클릭 범위를 유지한다. */
+  @container (min-width:661px) {
+    .as-watch .ml-single-target .ml-pane-bar [data-mp="pip"] { position: relative; }
+    .as-watch .ml-single-target .ml-pane-bar [data-mp="pip"]::before {
+      content: ""; position: absolute; left: -8px; top: 22%; bottom: 22%;
+      width: 1px; background: rgb(255 255 255 / 24%); pointer-events: none;
+    }
+  }
+  .as-watch .ml-single-target .ml-live-pill.behind {
+    height: 24px; border-radius: var(--radius-pill); letter-spacing: normal;
+    background: #393f47; color: #fff;
+  }
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar {
+    --watch-return:#ffbdbf;
+  }
+  .as-watch .ml-single-target .ml-live-pill.behind:not(:hover) {
+    color:var(--watch-return,#fff); box-shadow:inset 0 0 0 1px rgb(255 255 255 / 18%);
+  }
+  .as-watch .ml-single-target .ml-live-pill.behind:focus-visible {
+    outline:2px solid white; outline-offset:2px;
+  }
+  .as-watch .ml-single-target .ml-live-pill.behind:hover {
+    background: #b82240;
+  }
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar .ml-pane-btn svg { filter:none; }
+}
+/* 넓은 단독 보기는 음량을 막대 안에 늘 펼쳐 둔다. 좁으면 다른 패인처럼 소리 단추 위에 띄운다(multilive.css) */
+@container (min-width:560px) {
+  .page-multilive.as-watch .ml-pane.ml-single-target .ml-vol .ml-vol-range { position:static; width:84px; opacity:1; margin-inline:3px 10px; }
+  .page-multilive.as-watch .ml-pane.ml-single-target .ml-vol::before { display:none; }
+  @media (forced-colors:none) {
+    .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-vol {
+      background:rgb(255 255 255 / 6%); border-radius:var(--radius-pill);
+    }
+  }
+}
+/* 실시간 위치 — 제때면 누르지 않는 'LIVE' 표시, 늦었거나 멈췄으면 아이콘이 든 단추('실시간으로 -14초'). 수치를 모르면 수치 없이. */
+.as-watch .ml-single-target .ml-live-pill { gap:5px; height:24px; padding:0 9px; border-radius:var(--radius-pill); font-size:var(--fs-tiny); font-weight:700; letter-spacing:normal; }
+.as-watch .ml-single-target .ml-live-pill > svg { display:block; flex:none; width:12px; height:12px; }
+.as-watch .ml-single-target .ml-live-pill.no-lat > .ml-live-lat { display:none; }
+.as-watch .ml-single-target .ml-live-pill.no-lat > .ml-live-go { display:inline; }
+@container (min-width:320px) and (max-width:520px) { .as-watch .ml-single-target .ml-live-pill > .ml-live-go { display:inline; } }
+@container (min-width:760px) { .as-watch .ml-single-target .ml-live-pill > .ml-live-go { display:inline; } }
+.as-watch .ml-single-target .ml-live-pill.at-edge + .ml-live-now {
+  display:inline-flex; align-items:center; gap:5px; height:24px; margin:0 6px 0 4px; padding:0 4px; flex:none; pointer-events:none;
+  color:var(--text-on-media,#fff); font-size:var(--fs-tiny); font-weight:800; letter-spacing:.04em;
+}
+.as-watch .ml-single-target .ml-live-now::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--live-badge,#e5262b); }
+@media (forced-colors:none) {
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-live-pill.at-edge + .ml-live-now {
+    background:#421d29; border-radius:var(--radius-sm); box-shadow:inset 0 0 0 1px #743344;
+  }
+  .as-watch .ml-single-target .ml-live-now::before { background:#ff6379; }
+}
+/* 고정 막대가 소리 상태를 보여 주는 일반 보기에서만 영상 위 중복 배지를 걷어 낸다. */
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-sound { display:none; }
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target.audible:not(:fullscreen) .ml-rec-badge { left:12px; }
+.page-multilive.as-watch .mwi-hero { padding:12px 0; gap:14px; background:none; box-shadow:none; border-radius:0; }
+.page-multilive.as-watch .mwi-hero::before, .as-watch .mwi-live-tag { display:none; }
+.page-multilive.as-watch .mwi-avatar { width:52px; height:52px; box-shadow:none; padding:1px; }
+.page-multilive.as-watch .ml-watch-info { margin-top:6px; padding:0 18px 18px; border-radius:var(--radius-lg); background:var(--air-panel); box-shadow:var(--air-edge); }
+.page-multilive.as-watch .ml-watch-info:empty { display:none; }
+.as-watch .ml-watch-info .mwi-tabbar { margin-top:0; margin-bottom:12px; }
+.as-watch .ml-watch-info .mwi-name h2 { font-size:var(--fs-headline); }
+.as-watch .ml-watch-info .mwi-title { text-wrap:pretty; }
+.as-watch .ml-watch-info .mwi-pill-cat { max-width:100%; height:auto; min-height:22px; white-space:normal; overflow-wrap:anywhere; }
+@container ml-main (max-width:520px) {
+  .page-multilive.as-watch .ml-watch-info { padding-inline:10px; }
+  .page-multilive.as-watch .ml-watch-info .mwi-hero { padding:8px 0 10px; gap:8px; }
+  .page-multilive.as-watch .ml-watch-info .mwi-avatar { width:36px; height:36px; }
+  .as-watch .ml-watch-info .mwi-name h2 { font-size:var(--fs-subhead); }
+  .as-watch .ml-watch-info .mwi-hero:has(.mwi-gift) { flex-wrap:wrap; align-items:flex-start; }
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) {
+    flex:1 0 100%; flex-direction:row; display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end;
+  }
+  .as-watch .ml-watch-info .mwi-id { gap:3px; }
+}
+@media (forced-colors: none) {
+  /* 영상과 나란히 놓인 채팅만. 겹쳐 보기의 투명도와 이용자가 고른 배경은 유지한다. */
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) {
+    --cs-surface: color-mix(in srgb, var(--cs-ink) 6%, var(--cs-canvas));
+    --cs-time: color-mix(in srgb, var(--cs-sub) 94%, var(--cs-ink));
+  }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) .chat-header {
+    background:color-mix(in srgb, var(--cs-ink) 3%, var(--cs-canvas));
+  }
+
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) .chat-input > input[type="text"]:enabled:not(:focus) {
+    background:var(--cs-surface);
+    box-shadow:inset 0 0 0 1px var(--cs-edge);
+  }
+}
+/* 채널 정보 — 포커스의 메인 아래와 단독 보기의 영상 아래가 같은 카드 한 장이다. 안의 머리·탭·본문은 따로 상자를 두지 않는다. */
+.page-multilive .ml-focus-info { padding:0 16px; border-radius:var(--radius-lg); background:var(--air-panel); box-shadow:var(--air-edge); }
+.page-multilive .ml-focus-info .mwi-hero { background:none; box-shadow:none; border-radius:0; }
+.page-multilive .ml-focus-info .mwi-hero::before { display:none; }
+.page-multilive .ml-focus-info[data-density="compact"] .mwi-hero { padding-inline:0; }
+.page-multilive .ml-focus-info:not([data-density="compact"]) .mwi-hero { padding:16px 0 10px; }
+.page-multilive .ml-focus-info .mwi-avatar.live { background:var(--primary); box-shadow:none; }
+.page-multilive .ml-focus-info:not([data-density="compact"]) .mwi-avatar { width:56px; height:56px; padding:2px; }
+.page-multilive .ml-focus-info:not([data-density="compact"]) .mwi-name h2 { font-size:var(--fs-headline); font-weight:700; line-height:26px; }
+.page-multilive .ml-focus-info:not([data-density="compact"]) .mwi-title { font-size:var(--fs-subhead); line-height:23px; }
+.page-multilive :is(.ml-focus-info,.ml-watch-info) .mwi-pill:not(.mwi-pill-cat) { height:auto; line-height:18px; }
+.page-multilive :is(.ml-focus-info,.ml-watch-info) .mwi-card { padding:4px 0; border-radius:0; background:none; box-shadow:none; }
+.page-multilive :is(.ml-focus-info,.ml-watch-info) .mwi-tabbar { margin-inline:0; padding:0; border-bottom-color:var(--border-subtle); background:var(--air-panel); }
+.page-multilive .ml-focus-info .mwi-tabbar { margin-top:0; }
+/* 탭 — 홈 대신 아래 3px 선. 미끄러지는 판은 이 줄에서만 끈다(선과 두 번 표시된다). 줄 전체는 가로로 굴러 바깥 초점 고리가 잘린다. */
+.page-multilive .segmented.mwi-tabs { height:40px; margin-inline:-6px; padding:0; gap:8px; border:0; border-radius:0; background:none; box-shadow:none; }
+.page-multilive .segmented.mwi-tabs > .seg-glider { display:none; }
+.page-multilive .segmented.mwi-tabs .seg { position:relative; height:40px; padding:0 6px; border:0; border-radius:var(--radius-xs); background:none; box-shadow:none; } /* 옆 6px 은 초점 고리가 글자에 닿지 않는 자리 — 글자 사이는 20px */
+.page-multilive .segmented.mwi-tabs .seg.active::after { content:""; position:absolute; left:6px; right:6px; bottom:0; height:3px; background:var(--primary-text); pointer-events:none; }
+.page-multilive .segmented.mwi-tabs .seg:hover:not(.active) { background:none; }
+.page-multilive .segmented.mwi-tabs .seg.active { color:var(--primary-text); font-weight:650; background:none; box-shadow:none; }
+.page-multilive .segmented.mwi-tabs .seg:focus-visible { outline-offset:-2px; }
+/* 메인 아래 정보 — 막대의 얼굴·조작과 정보 카드의 얼굴·단추가 같은 세로선에 서고, 머리·탭·소개 사이를 8px 단위로 맞춘다 */
+.page-multilive:not([data-vf="quiet"]) .ml-focus.has-info > .ml-pane.ml-first[data-deck="slim"]:not(:fullscreen,[data-ml-chrome]) > .ml-pane-bar { padding-inline:12px 10px; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info:not([data-density="compact"]) .mwi-hero { padding:14px 0 8px; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info:not([data-density="compact"]) .mwi-id { gap:3px; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info:not([data-density="compact"]) .mwi-title { font-size:var(--fs-callout); line-height:22px; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info .mwi-tabbar { margin-bottom:8px; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info .mwi-card h3 { margin-bottom:4px; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info .mwi-desc { line-height:1.6; }
+.page-multilive:not([data-vf="quiet"]) .ml-focus-info .mwi-tags { margin-top:12px; }
+/* 다시보기 — 넉넉하면 세 칸과 조회·날짜, 낮으면(290px 안팎) 작게 네 칸 */
+.page-multilive .ml-focus-info .mwi-body .grid:not(.clip-grid) { grid-template-columns:repeat(auto-fill, minmax(min(100%,190px), 1fr)); gap:12px; }
+.page-multilive .ml-focus-info[data-short="true"] .mwi-tabs { gap:4px; }
+.page-multilive .ml-focus-info[data-short="true"] .mwi-body .grid { grid-template-columns:repeat(auto-fill, minmax(144px, 1fr)); }
+.page-multilive .ml-focus-info[data-short="true"] .mwi-body .grid .card-meta { display:none; }
+.studio-rail h3 { margin:6px 8px 14px; font-size:var(--fs-body); }
+.studio-rail h3 b { color:var(--primary-text); }
+.studio-channel { position:relative; margin-bottom:4px; animation:mo-pop-up var(--dur-3) var(--ease-out) backwards; }
+.studio-channel > .studio-pick { display:grid; grid-template-columns:34px minmax(0,1fr); gap:3px 9px; width:100%; padding:10px 30px 10px 8px; }
+.studio-avatar { grid-area:1/1/3/2; align-self:center; width:34px; height:34px; border-radius:50%; overflow:hidden; background:var(--hover); }
+.studio-avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+.studio-pick.active .studio-avatar { outline:2px solid var(--primary); outline-offset:2px; } /* 채널 칩 줄의 지금 보는 채널과 같은 고리 */
+.studio-channel strong { color:var(--text-primary); } /* 사이드바의 채널 이름처럼 고르지 않아도 또렷하게 */
+.studio-sub { grid-column:2; min-height:1.3em; color:var(--text-secondary); font-size:var(--fs-footnote); font-weight:400; }
+.studio-channel[data-state="error"] .studio-sub { color:var(--error); }
+.studio-channel:is([data-state="loading"],[data-state="idle"]) .studio-sub { color:color-mix(in srgb,var(--accent-orange) 62%,var(--text-primary)); }
+.studio-channel[data-state="offline"] .studio-avatar { filter:grayscale(1); opacity:.6; }
+.studio-number { min-width:22px; height:22px; display:inline-grid; place-items:center; flex:none; background:color-mix(in srgb,var(--ml-ring,#78f3d2) 82%,white); }
+:root[data-theme="light"] .studio-number { background:color-mix(in srgb,var(--ml-ring) 55%,white); }
+@media (prefers-color-scheme:light) { :root[data-theme="system"] .studio-number { background:color-mix(in srgb,var(--ml-ring) 55%,white); } }
+.studio-caption > div { min-width:0; display:grid; gap:1px; text-align:left; }
+.studio-caption strong { font-size:var(--fs-footnote); line-height:1.25; }
+.studio-caption small { color:var(--text-secondary); font-size:var(--fs-tiny); line-height:1.2; }
+.studio-audience::before { content:'LIVE'; font-weight:800; color:white; background:var(--live-badge); align-self:stretch; display:flex; align-items:center; padding:0 6px; margin-right:6px; }
+/* ── 채널 카드 ──
+   영상은 16:9 에 꼭 맞추고 그 아래 남는 높이를 채널 칸으로 쓴다(ml-cards.js). data-deck 은 그 높이가 정한다 —
+   slim(남는 높이 없음, 42px 막대) · row(한 줄) · tall(지표까지) · card(조작을 아랫줄로) · full(제목 두 줄).
+   없으면(시네마에서 영상이 꽉 찬 칸·아주 좁은 칸) 막대가 영상 위에 뜬다. */
+.ml-cards > .ml-pane:not(:fullscreen):not(.ctl-visible):not(.paused) > .studio-audience:not([hidden]) {
+  position:absolute; top:10px; left:calc((100% - var(--ml-video-w, 100%)) / 2 + 10px); display:flex; align-items:center; height:20px; overflow:hidden; color:white; background:#080912c9; border-radius:var(--radius-xxs); padding-right:7px;
+  font-size:var(--fs-tiny); font-weight:700; pointer-events:none;
+}
+@container (max-width:209.98px) { .ml-cards > .ml-pane > .studio-audience { display:none !important; } }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) {
+  border-radius:var(--radius-lg); background:var(--air-panel);
+}
+/* 카드의 1px 선은 바깥 고리다 — 영상(iframe) 위에 선을 덮는 층을 두면 패인마다 영상 크기의 합성 레이어가 하나씩 는다(multilive.css [53차]).
+   안쪽 2px 선택 고리(::after)와는 따로 그려져 메인·선택·초점이 함께 보인다. */
+.ml-cards > .ml-pane:not(:fullscreen,.ml-lifted) { box-shadow:0 0 0 1px var(--air-line); transition:box-shadow .14s var(--ease-out); }
+@media (hover:hover) { .ml-cards > .ml-pane:not(:fullscreen,.ml-lifted):hover { --air-line:var(--border); } }
+.page-multilive:not(.as-watch) .ml-cards > .ml-pane { --ml-sel-ring:var(--air-chat); } /* 고른 패인 = 채팅이 붙은 패인 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="tall"],[data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) > .studio-audience { display:none !important; } /* 아래 칸의 지표가 같은 값을 보인다 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) > .ml-pane-tag { display:none; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) > iframe { height:56.25cqw; bottom:auto; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="slim"] > iframe { height:calc(100% - var(--ml-bar-h)); width:var(--ml-video-w, 100%); margin-inline:auto; }
+/* 영상 위에 뜨는 것(상태 판·가운데 재생·버퍼링·후원 알림)은 영상 자리 안에서 가운데를 잡는다 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) > .ml-pane-state { bottom:auto; height:56.25cqw; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="slim"] > .ml-pane-state { bottom:var(--ml-bar-h); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) > :is(.ml-center-play,.ml-buffer) { top:28.125cqw; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) > .ml-paused-label { top:calc(28.125cqw + 36px); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) > .ml-pane-bar {
+  opacity:1; visibility:visible; transform:none; transition:none; padding:3px 7px; gap:1px; height:var(--ml-bar-h);
+  background:var(--air-panel); color:var(--text-primary); border-top:1px solid var(--border-subtle);
+  /* 어두운 영상 위가 아니라 앱 바탕색 칸이다 — 영상 위용 흰색·그림자를 테마 색으로 되돌린다 */
+  --text-on-media:var(--text-primary); --primary-text:inherit; --primary-dim:inherit; --ml-media-accent:var(--primary-text);
+  --control-on-media:var(--hover); --vol-rest:color-mix(in srgb,var(--text-primary) 28%,transparent);
+  --vol-pop-bg:var(--surface-popover); --vol-pop-line:var(--border);
+}
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen) > .ml-pane-bar { --vol-rest:var(--border); }
+}
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) > .ml-pane-bar { top:56.25cqw; bottom:0; height:auto; padding:0 10px 0 12px; gap:2px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) > .ml-pane-bar :is(button,input,.ml-vol) { pointer-events:auto!important; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) > .ml-pane-bar > .grow, .ml-cards > .ml-pane[data-deck]:not(:fullscreen):not(.ctl-visible) > .ml-pane-bar > :is(.ml-live-pill,.ml-pane-cap,.ml-sec) { display:none; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-bar .ml-pane-btn { width:28px; height:28px; color:inherit; border-radius:var(--radius-sm); }
+/* 영상 위 채팅에 비켜 좁아진 막대 — 단추를 줄여 재생 단추가 패인 번호를 덮지 않게 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen).under-chat .ml-pane-bar .ml-pane-btn { width:24px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen).audible .ml-pane-bar [data-ml="audio"] { color:var(--air-audio); background:color-mix(in srgb, var(--air-audio) 12%, transparent); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-bar .ml-pane-btn:focus-visible { outline:2px solid var(--focus-page); outline-offset:-2px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-btn svg { filter:none; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-top .ml-pane-btn svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-bar :is(.ml-pane-cap,.ml-live-pill.behind:not(:hover)) { background:color-mix(in srgb,var(--text-primary) 14%,transparent); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-live-pill.behind:hover { color:white; }
+/* 소리 단추가 막대 오른쪽에 있어 음량 판은 단추 가운데에 맞춘다(왼쪽에 맞추면 좁은 패인 밖으로 나간다) */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-vol { --vol-pop-x:calc(50% - 52px); }
+/* 채널 이름은 아래 칸에 있어 위 막대는 실시간 지표와 조작만 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) :is(.ml-pane-sound,.ml-pane-avatar,.ml-pane-title,.ml-pane-name) { display:none; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-text { flex-direction:row; align-items:center; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .ml-pane-top { padding:8px 8px 16px; gap:4px; }
+/* 영상 위에 막대를 띄우는 칸(시네마·아주 좁거나 낮은 칸)의 소리 배지 — 왼쪽 위는 시청자 수 자리 */
+.page-multilive .ml-cards > .ml-pane:not([data-deck],:fullscreen) > .ml-pane-sound { left:auto; right:10px; color:#ffcf77; } /* 늘 어두운 영상 위라 두 테마 모두 밝은 소리 색 */
+/* 위·아래 막대가 겹치는 낮은 칸(ml-cards.js LOW_PANE_H) — 아래 한 줄에 재생·소리(왼쪽)와 더 보기·닫기(오른쪽)만. 나머지는 더 보기에 있다.
+   조금 더 높은 칸('state')도 안내가 떠 있는 동안은 같다 — 가리키면 나오는 위 막대가 '다시 연결' 단추를 덮었다. */
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state):not(:fullscreen) > .ml-pane-top { top:auto; bottom:0; left:auto; gap:0; padding:0 6px 4px !important; background:none; }
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state):not(:fullscreen) > .ml-pane-bar { padding:0 6px 4px; background:linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,.4)); }
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state):not(:fullscreen) > .ml-pane-top > :not([data-mp="more"],.ml-pane-close),
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state):not(:fullscreen) > .ml-pane-bar > :not([data-mp="play"],.ml-vol),
+.ml-stage.ml-cards > .ml-pane[data-low="bar"]:not(:fullscreen) .ml-vol-range,
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state).under-chat:not(:fullscreen) .ml-pane-close,
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state):not(:fullscreen) > .studio-audience { display:none !important; }
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state).under-chat:not(:fullscreen) > .ml-pane-top { padding-right:calc(var(--chat-overlap, 0px) + 6px) !important; }
+.ml-stage.ml-cards > .ml-pane:is([data-low="bar"],[data-low="state"].has-state):not(:fullscreen) > .ml-pane-sound { top:4px; right:6px; }
+.ml-stage.ml-cards > .ml-pane[data-low="bar"]:not(:fullscreen) > .ml-pane-tag { left:4px; bottom:4px; max-width:calc(100% - 40px); }
+
+/* 채널 칸 안 — 얼굴에 번호를 얹고(1~4 단축키), 이름·제목·지표 순서 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .studio-caption { display:flex; gap:9px; min-width:0; flex:1; align-items:center; pointer-events:none; position:relative; }
+.studio-face { flex:none; width:28px; height:28px; border-radius:50%; overflow:hidden; background:var(--ml-ring); }
+.studio-face img { display:block; width:100%; height:100%; object-fit:cover; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .studio-face { box-shadow:0 0 0 2px var(--air-panel), 0 0 0 3.5px var(--ml-ring); margin-left:4px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen) .studio-number { position:absolute; z-index:1; left:20px; top:calc(50% - 1px); min-width:16px; height:16px; padding:0 3px; border-radius:var(--radius-pill); font-size:var(--fs-micro); line-height:1; box-shadow:0 0 0 2px var(--air-panel); }
+.studio-name { display:flex; align-items:center; gap:6px; min-width:0; }
+.studio-name strong { min-width:0; }
+/* 상태 배지 — 메인 자리·채팅이 붙은 곳·들리는 소리는 서로 따로 움직여 셋을 다른 색으로 둔다. 낭독은 패인 이름이 한 문장으로 한다(multilive.js labelPane). */
+:is(.studio-main,.studio-here,.studio-heard) { display:none; flex:none; align-items:center; gap:4px; padding:3px 7px; border-radius:var(--radius-xs); font-style:normal; font-size:var(--fs-tiny); font-weight:700; line-height:1.2; white-space:nowrap; color:var(--tag); background:color-mix(in srgb, var(--tag) 10%, transparent); }
+:is(.studio-here,.studio-heard) svg { width:12px; height:12px; flex:none; }
+.studio-name > .studio-main { --tag:var(--focus-page); background:var(--primary-dim); }
+.studio-here { --tag:var(--air-chat); }
+.studio-heard { --tag:var(--air-audio); }
+.ml-stage.ml-focus > .ml-pane.ml-first .studio-main,
+.ml-stage:not(.ml-n1) > .ml-pane.selected .studio-here:not([hidden]) { display:inline-flex; }
+/* 믹서를 열면 칸의 소리 단추가 믹서로 옮겨 간다 — 어느 칸이 들리는지는 이름 옆에 남긴다. 닫혀 있으면 소리 단추가 같은 색으로 알린다. */
+.page-multilive.studio-mixing .ml-pane.audible .studio-heard { display:inline-flex; }
+@container (max-width:359.98px) { .studio-heard > span { display:none; } }
+.studio-caption small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.studio-meta { display:none; align-items:center; gap:7px; min-width:0; overflow:hidden; color:var(--text-secondary); font-size:var(--fs-tiny); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.studio-meta b { display:inline-flex; align-items:center; gap:4px; color:var(--live-text); font-weight:800; letter-spacing:.03em; }
+.studio-meta b::before, .studio-meta i::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--live); }
+.studio-meta span + span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.studio-meta span + span::before { content:"·"; margin-right:7px; }
+/* 재생이 멈춘 칸 — 채널 목록(.studio-sub)과 같은 색 */
+.studio-meta i { display:inline-flex; align-items:center; gap:4px; font-style:normal; font-weight:700; color:var(--text-secondary); }
+.studio-meta i::before { background:currentColor; }
+.studio-meta .st-error { color:var(--error); }
+.studio-meta :is(.st-loading,.st-idle) { color:color-mix(in srgb,var(--accent-orange) 62%,var(--text-primary)); }
+.ml-cards > .ml-pane.state-stopped .ml-pane-stats .live { display:none; } /* 위 막대도 — 아래 칸이 '재생 오류'인데 영상 위에는 LIVE 가 떠 있었다 */
+.ml-pane.state-ended .studio-face { background:var(--surface-elevated); }
+.ml-pane.state-ended .studio-face img { filter:grayscale(1); opacity:.6; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) .studio-face { width:36px; height:36px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) .studio-number { left:28px; top:calc(50% + 5px); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) .studio-caption { gap:11px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) .studio-caption strong { font-size:var(--fs-body); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):not([data-deck="slim"]) .studio-caption small { font-size:var(--fs-footnote); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="tall"],[data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .studio-meta { display:flex; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="tall"],[data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .studio-caption > div { gap:3px; }
+/* 조작을 아랫줄로 — 이름과 제목이 칸 폭을 다 쓴다 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) > .ml-pane-bar { flex-wrap:wrap; align-content:space-between; padding:11px 12px 9px 14px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .studio-caption { flex:1 0 100%; align-items:flex-start; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .studio-number { top:26px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .studio-face { margin-top:3px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .studio-caption > div { flex:1; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) > .ml-pane-bar > .grow { display:block; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .ml-pane-bar .ml-pane-btn { width:32px; height:32px; border-radius:var(--radius-ms); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .ml-pane-bar > [data-mp="play"] { margin-left:-4px; border-radius:50%; background:var(--hover); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .ml-pane-bar > [data-mp="play"]:hover { background:color-mix(in srgb, var(--primary) 30%, var(--hover)); color:var(--text-primary); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"] .studio-meta { display:none; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"] > .studio-audience:not([hidden]) { display:flex !important; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"].ctl-visible > .studio-audience { display:none !important; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="full"] .studio-caption strong { font-size:var(--fs-callout); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="full"] .studio-caption small { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.4; color:var(--text-primary); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="full"] .studio-face { width:42px; height:42px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="full"] .studio-number { left:34px; top:32px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] > .ml-pane-bar { padding:16px 14px 13px 16px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-caption { gap:14px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-caption > div { gap:4px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-face { width:54px; height:54px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-number { left:44px; top:42px; min-width:18px; height:18px; font-size:var(--fs-tiny); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-caption strong { font-size:var(--fs-headline); line-height:1.25; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-caption small { font-size:var(--fs-body); line-height:1.4; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; color:var(--text-primary); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="roomy"] .studio-meta { font-size:var(--fs-footnote); }
+/* 아랫줄이 넉넉하면 PiP·크게 보기도 늘 보인다 */
+/* wide — 넓은 칸(시네마 메인·한 채널): 이름은 크게, 조작은 그 옆 한 줄에 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] > .ml-pane-bar { padding:0 16px 0 18px; gap:4px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .studio-caption { gap:14px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .studio-face { width:48px; height:48px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .studio-number { left:39px; top:calc(50% + 9px); min-width:18px; height:18px; font-size:var(--fs-tiny); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .studio-caption strong { font-size:var(--fs-headline); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .studio-caption small { font-size:var(--fs-caption); line-height:1.3; color:var(--text-primary); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .studio-meta { font-size:var(--fs-footnote); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .ml-pane-bar > [data-mp="play"] { margin-left:12px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .ml-pane-bar > [data-mp="gear"] { margin-left:8px; }
+@container (min-width:640px) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .ml-vol { padding-right:10px; border-radius:var(--radius-ms); background:color-mix(in srgb, var(--text-primary) 5%, transparent); }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .ml-vol::before { display:none; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="wide"] .ml-vol .ml-vol-range { position:static; width:84px; opacity:1; margin-left:6px; }
+}
+/* 좌우 포커스의 보조 칸 — 높이가 남아도 52px 한 줄이다(ml-cards.js FOCUS_SUB_DECK_H). 윗줄은 이름, 아랫줄은 LIVE·시청자 수와 제목.
+   좁아지면 제목 → 지표 순서로 접고(지표는 영상 위 배지로), 다 보이지 않는 것은 칸의 툴팁에 있다. */
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] > .ml-pane-bar { padding:0 8px 0 10px; gap:1px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-caption { gap:10px; height:100%; margin-right:6px; pointer-events:auto; cursor:pointer; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-face { width:28px; height:28px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-number { left:21px; top:calc(50% + 1px); }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-caption > div { flex:1; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:2px 6px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-name { grid-column:1 / -1; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-caption strong { font-size:var(--fs-caption); line-height:18px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] :is(.studio-here,.studio-heard) { padding:2px 5px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-meta { grid-area:2 / 1; gap:5px; line-height:15px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-meta span + span { display:none; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-caption small { grid-area:2 / 2; font-size:var(--fs-tiny); line-height:15px; }
+.ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-caption small:not(:empty)::before { content:"·"; margin-right:6px; }
+@container (min-width:270px) {
+  .ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] .studio-meta { display:flex; }
+  .ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] > .studio-audience { display:none !important; } /* 아래 칸의 지표가 같은 값을 보인다 */
+}
+@container (max-width:419.98px) {
+  .ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] :is(.studio-caption small,.studio-here > span,.studio-heard > span,.ml-pane-bar > .ml-pane-cap) { display:none; }
+}
+@container (min-width:420px) {
+  .ml-cards.ml-focus:is(.dir-left,.dir-right) > .ml-pane:not(.ml-first,:fullscreen)[data-deck="row"] > .ml-pane-bar > .ml-sec { display:grid !important; }
+}
+/* mini — 아주 좁은 칸(최소 창의 시네마 보조): 이름 한 줄, 조작 한 줄 */
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] > .ml-pane-bar { flex-wrap:wrap; align-content:space-between; padding:6px 6px 4px 8px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] .studio-caption { flex:1 0 100%; gap:9px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] .studio-caption small { display:none; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] .studio-caption strong { font-size:var(--fs-footnote); }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] .studio-face { width:22px; height:22px; margin-left:3px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] .studio-number { left:15px; top:calc(50% - 1px); min-width:14px; height:14px; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] > .ml-pane-bar > .grow { display:block; }
+.ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="mini"] .ml-pane-bar .ml-pane-btn { width:26px; height:26px; }
+/* 옆 단추가 서로 다른 크기로 보이지 않게 — 포커스·시네마 메인의 20px 그림은 영상 위 막대의 것이다 */
+.ml-stage.ml-cards.ml-focus > .ml-pane.ml-first[data-deck]:not(:fullscreen) .ml-pane-bar .ml-pane-btn svg { width:18px; height:18px; }
+/* 한 줄 막대도 넓으면 음량을 펼쳐 둔다 — 단독 보기와 같은 폭 기준 */
+@container (min-width:560px) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="slim"],[data-deck="row"]) .ml-vol { padding-right:10px; border-radius:var(--radius-sm); background:color-mix(in srgb, var(--text-primary) 5%, transparent); }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="slim"],[data-deck="row"]) .ml-vol::before { display:none; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="slim"],[data-deck="row"]) .ml-vol .ml-vol-range { position:static; width:84px; opacity:1; margin-left:6px; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="slim"],[data-deck="row"]) .ml-pane-bar > [data-mp="gear"] { margin-left:6px; }
+}
+@container (min-width:360px) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="wide"],[data-deck="card"],[data-deck="full"],[data-deck="roomy"]) > .ml-pane-bar > .ml-sec { display:grid !important; }
+}
+/* 자리가 있으면 음량은 늘 펼쳐 둔다 — 떠오르는 판이 영상을 가리지 않는다 */
+@container (min-width:300px) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .ml-vol { padding-right:10px; border-radius:var(--radius-ms); background:color-mix(in srgb, var(--text-primary) 5%, transparent); }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .ml-vol::before { display:none; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) .ml-vol .ml-vol-range { position:static; width:84px; opacity:1; margin-left:6px; }
+}
+@container (max-width:355px) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="slim"],[data-deck="row"]) .studio-caption small { display:none; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="slim"],[data-deck="row"],[data-deck="tall"]) .ml-pane-bar .ml-pane-btn { width:24px; }
+}
+@container (max-width:329.98px) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="tall"] .studio-meta span + span { display:none; } /* 방송 시간이 단추에 닿아 글자 중간에서 잘렸다 */
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"] > .ml-pane-bar { padding:8px 10px 6px 12px; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"] .studio-face { width:30px; height:30px; margin-top:3px; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"] .studio-number { left:22px; top:21px; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen)[data-deck="card"] .ml-pane-bar .ml-pane-btn { width:28px; height:28px; }
+}
+@container (max-width:229.98px) { .studio-meta span + span { display:none; } }
+@container (max-width:259.98px) {
+  .studio-here > span { display:none; }
+  .ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .studio-here { display:none !important; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen):is([data-deck="card"],[data-deck="full"],[data-deck="roomy"]) > .ml-pane-bar { padding:9px 8px 7px 9px; }
+}
+/* 균등 배치에서 줄 높이를 막아 남은 높이는 위아래로 나눈다 */
+.ml-stage.ml-n1 .studio-number { display:none; } /* 하나뿐이면 번호가 가리킬 것이 없다 */
+/* 양옆이 남는 slim — 위 막대도 영상 폭에 맞춘다(라이트에서 옆 띠까지 검은 그늘이 졌다) */
+.ml-cards > .ml-pane[data-deck="slim"]:not(:fullscreen) > .ml-pane-top { left:calc((100% - var(--ml-video-w, 100%)) / 2); right:calc((100% - var(--ml-video-w, 100%)) / 2); }
+/* 패인 메뉴가 채널 칸의 글자까지 덮는다 — 95% 바탕으로는 이름·제목이 비쳤다 */
+.page-multilive:not(.as-watch) .ml-pane-menu { background:rgb(24, 25, 28); }
+/* 이동하는 동안 영상만 판으로 옮긴다 — 칸의 조작은 그대로 두고(빈 음량 판만 남았다), 새 자리의 칸은 짧게 나타난다 */
+.ml-cards > .ml-pane[data-deck].ml-ghosted:not(:fullscreen) > .ml-pane-bar, .ml-cards > .ml-pane[data-deck].ml-ghosted:not(:fullscreen) > .ml-pane-bar :is(button,input) { visibility:visible; }
+.ml-cards > .ml-pane[data-deck].ml-ghosted:not(.ml-lifted,:fullscreen) > .ml-pane-bar { animation:mo-fade .22s var(--ease-out) backwards; }
+.ml-cards > .ml-pane[data-deck].ml-lifted.ml-ghosted:not(:fullscreen) > .ml-pane-bar { opacity:.45; } /* 든 채널의 빈자리 */
+.ml-cards > .ml-drop-ring { --ring-r:var(--radius-lg); }
+.ml-cards:not(.ml-focus,.ml-custom,.has-picks,.ml-n0) { align-content:center; }
+/* 셋 — 큰 패인을 위에(ml-cards.js threeOnTop) */
+.ml-stage.ml-n3.ml-top3 { grid-template-columns:1fr 1fr; }
+.ml-stage.ml-n3.ml-top3 .ml-pane.ml-first { grid-row:1; grid-column:1 / -1; }
+
+/* ── 함께 볼 방송 ── */
+.ml-picks { grid-column:1 / -1; min-width:0; min-height:0; display:flex; flex-direction:column; gap:6px; padding:10px 0 0; }
+.ml-picks[hidden] { display:none; }
+.ml-picks h2 { flex:none; font-size:var(--fs-body); font-weight:700; }
+.ml-picks-row { flex:1; min-height:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%,176px), 1fr)); grid-auto-rows:max-content; gap:12px; overflow-y:auto; scrollbar-width:thin; padding:4px; margin:0 -4px; }
+.ml-stage.ml-n0.has-picks { grid-template:auto minmax(0,1fr) / 1fr; }
+.ml-stage.ml-n0.has-picks > .ml-empty { grid-row:1; }
+.ml-stage.ml-n1.has-picks > .ml-picks { grid-row:2; }
+.ml-stage.ml-n1.has-picks > .ml-pane { grid-row:1; grid-column:1; }
+.ml-stage.ml-n1.has-picks .ml-picks-row { display:flex; align-items:flex-start; overflow:auto hidden; }
+.ml-stage.ml-n1.has-picks .ml-pick { flex:none; width:196px; }
+.ml-pick { display:grid; grid-template-columns:28px minmax(0,1fr); gap:1px 8px; padding:0 0 9px; overflow:hidden; text-align:left; border-radius:var(--radius-md); background:var(--surface-elevated); box-shadow:inset 0 0 0 1px var(--border-subtle); transition:background-color var(--dur-2) var(--ease-out), translate var(--dur-3) var(--ease-out); }
+.ml-pick:hover { background:var(--primary-dim); translate:0 -2px; }
+/* 최소 창처럼 자리가 낮으면 그림 옆에 이름 — 세로 카드는 채널 이름이 아래에서 잘렸다 */
+.ml-stage.ml-n1.has-picks > .ml-picks { container:ml-picks / size; }
+@container ml-picks (max-height:219.98px) {
+  .ml-stage.ml-n1.has-picks .ml-pick { width:248px; grid-template-columns:112px 28px minmax(0,1fr); padding:0; }
+  .ml-n1.has-picks .ml-pick > .ml-pick-thumb { grid-column:1; grid-row:1 / 3; margin:0; }
+  .ml-n1.has-picks .ml-pick > .ml-pick-face { grid-column:2; grid-row:1 / 3; margin:0; }
+  .ml-n1.has-picks .ml-pick > :is(strong,small) { grid-column:3; margin:0 9px 0 0; }
+  .ml-n1.has-picks .ml-pick > strong { align-self:end; }
+}
+.ml-pick:focus-visible { outline:2px solid var(--primary-text); outline-offset:-2px; }
+.ml-pick[aria-busy="true"] { opacity:.6; }
+.ml-pick-thumb { position:relative; grid-column:1 / -1; aspect-ratio:16/9; margin-bottom:8px; overflow:hidden; background:var(--hover); }
+.ml-pick-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+.ml-pick-thumb i { position:absolute; left:7px; bottom:7px; padding:2px 7px; border-radius:var(--radius-xs); background:rgba(8,9,18,.79); color:#fff; font-style:normal; font-size:var(--fs-tiny); font-weight:700; font-variant-numeric:tabular-nums; }
+.ml-pick-thumb b { position:absolute; right:7px; top:7px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--primary); color:var(--on-primary); transition:scale var(--dur-2) var(--ease-out); }
+.ml-pick:hover .ml-pick-thumb b { scale:1.12; }
+.ml-pick-thumb b svg { width:15px; height:15px; }
+.ml-pick-face { grid-row:2 / 4; align-self:center; width:28px; height:28px; margin-left:9px; border-radius:50%; overflow:hidden; background:var(--hover); }
+.ml-pick-face img { display:block; width:100%; height:100%; object-fit:cover; }
+.ml-pick > strong { margin:0 9px; font-size:var(--fs-caption); }
+.ml-pick > small { margin:0 9px; font-size:var(--fs-tiny); color:var(--text-secondary); }
+/* 좌우 포커스 2개 — 보조 칸 아래 남는 줄(ml-layout.js syncFocusPicks). 줄 수는 높이가 정해 스크롤이 없다. */
+.ml-focus-picks { grid-row:2; min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+.ml-focus-picks[hidden], .ml-fp-card[hidden], .ml-fp-head > [hidden] { display:none; }
+.ml-focus-picks svg { flex:none; width:16px; height:16px; }
+.ml-fp-add { flex:none; display:flex; align-items:center; justify-content:center; gap:8px; height:50px; border:1px dashed var(--border); border-radius:var(--radius-lg); color:var(--primary-text); font-size:var(--fs-body); font-weight:650; transition:background-color .14s var(--ease-out), border-color .14s var(--ease-out); }
+.ml-fp-add:hover { background:var(--primary-dim); border-color:var(--primary-text); }
+.ml-fp-card { flex:1; min-height:0; padding:16px; border-radius:var(--radius-lg); background:var(--air-panel); box-shadow:var(--air-edge); }
+.ml-fp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; height:20px; margin-bottom:12px; }
+.ml-fp-head h2 { font-size:var(--fs-body); font-weight:700; }
+.ml-fp-head span { font-size:var(--fs-footnote); color:var(--text-secondary); }
+.ml-fp-list { display:grid; gap:16px; }
+.ml-fp-row { display:flex; align-items:center; gap:10px; min-width:0; height:62px; margin-inline:-6px; padding:6px; border-radius:var(--radius-md); text-align:left; color:var(--text-primary); transition:background-color .14s var(--ease-out); }
+.ml-fp-row:hover { background:var(--hover); }
+.ml-fp-row:hover > svg { color:var(--primary-text); }
+.ml-fp-row[aria-busy="true"] { opacity:.6; }
+:is(.ml-fp-add,.ml-fp-row):focus-visible { outline:2px solid var(--focus-page); outline-offset:-2px; }
+.ml-fp-thumb { position:relative; flex:none; width:89px; height:50px; border-radius:var(--radius-ms); overflow:hidden; background:var(--hover); }
+.ml-fp-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+.ml-fp-thumb i { position:absolute; right:4px; bottom:4px; padding:1px 5px; border-radius:var(--radius-xs); background:rgba(8,9,18,.79); color:#fff; font-style:normal; font-size:var(--fs-tiny); font-weight:700; font-variant-numeric:tabular-nums; }
+.ml-fp-text { flex:1; min-width:0; display:grid; gap:4px; }
+.ml-fp-text strong { font-size:var(--fs-body); font-weight:650; }
+.ml-fp-text small { font-size:var(--fs-footnote); color:var(--text-secondary); }
+/* 빈 화면 — 네 칸 그림과 할 일 */
+.ml-n0.has-picks > .ml-empty.boxed { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; column-gap:18px; row-gap:2px; padding:18px 20px; text-align:left; border-style:solid; background:linear-gradient(110deg, var(--primary-dim), transparent 70%); }
+.ml-n0.has-picks > .ml-empty > .empty-icon { grid-row:1 / 3; margin:0; background:var(--primary-dim); color:var(--primary-text); }
+.ml-n0.has-picks > .ml-empty > strong { grid-column:2; align-self:end; }
+.ml-n0.has-picks > .ml-empty > .ml-empty-text { grid-column:2; align-self:start; }
+.ml-n0.has-picks > .ml-empty > .btn { grid-row:1 / 3; grid-column:3; margin:0; }
+.ml-n0.has-picks > .ml-empty > .ml-restore { grid-column:4; }
+@container ml-main (max-width:640px) { .ml-n0.has-picks > .ml-empty > .btn { grid-row:auto; grid-column:2; justify-self:start; margin-top:8px; } }
+
+/* 배치 단추의 그림 · 도구 이름 */
+.layout-glyph { width:18px; height:14px; fill:currentColor; flex:none; }
+.ml-header .studio-multi .seg { display:inline-flex; align-items:center; gap:6px; }
+@container ml-header (min-width:1160px) {
+  .ml-header .studio-multi .studio-icon:not([hidden]) { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 10px; font-size:var(--fs-footnote); font-weight:600; }
+  .ml-header .studio-multi .studio-icon span { display:inline; }
+}
+/* 믹서 — 채널 카드와 같은 얼굴·색 */
+/* 윗줄은 이름, 아랫줄은 소리와 음량 — 한 줄에 다 두면 최소 창에서 이름이 한 글자도 보이지 않았다. */
+.studio-mix { --deck-tint:var(--surface-elevated); grid-template-columns:auto minmax(0,1fr); gap:2px 4px; padding:8px 10px 8px 8px; border-radius:var(--radius-md); background:var(--deck-tint); }
+.studio-mix .studio-face { width:24px; height:24px; box-shadow:0 0 0 1.5px var(--ml-ring); }
+.studio-mix > .studio-pick { grid-column:1/-1; position:relative; height:28px; gap:11px; padding-left:6px; }
+.studio-mix > [data-listen] { height:28px; }
+.studio-mixer { container:studio-mixer / inline-size; }
+@container studio-mixer (max-width:640px) { .studio-mix-value { display:none; } } /* 좁으면 숫자 대신 음량 선을 길게 */
+.studio-mix .studio-number { position:absolute; left:20px; top:13px; min-width:14px; height:14px; padding:0 3px; border-radius:var(--radius-pill); font-size:var(--fs-micro); line-height:1; box-shadow:0 0 0 2px var(--deck-tint); }
+.studio-mix .studio-face { flex:none; }
+.studio-mix .ml-vol { grid-column:auto; }
+@media (forced-colors:active) {
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen) { border:1px solid CanvasText; }
+  .ml-cards > .ml-pane[data-deck]:not(:fullscreen) > .ml-pane-bar { background:Canvas; }
+  :is(.studio-main,.studio-here,.studio-heard), .ml-pick, .ml-fp-card, .studio-mixer, .studio-mix, .ml-focus-info, .as-watch .ml-watch-info { border:1px solid CanvasText; }
+  .page-multilive .segmented.mwi-tabs .seg.active::after { background:Highlight; }
+}
+@media (prefers-reduced-motion:reduce) { .ml-pick, .ml-pick-thumb b, .ml-fp-add, .ml-fp-row, .ml-cards > .ml-pane:not(:fullscreen,.ml-lifted) { transition:none; } .ml-pick:hover { translate:none; } }
+@media all { :root[data-motion="reduced"] :is(.ml-pick,.ml-pick-thumb b,.ml-fp-add,.ml-fp-row,.ml-cards > .ml-pane:not(:fullscreen,.ml-lifted)) { transition:none; } :root[data-motion="reduced"] .ml-pick:hover { translate:none; } }
+/* 탐색 화면의 최근 채널 열, 목록 헤더, 대표 방송 */
+.live-sec .card .thumb .card-ml-add { border-radius:var(--radius-sm); }
+[data-catalog="cards"] .recent-item { background:transparent; }
+[data-catalog="cards"] .recent-item:hover { background:var(--hover); }
+.studio-columns { display:none; }
+@container catalog (min-width:760px) {
+  [data-catalog="rows"] .live-sec:not([data-live-sec="recent"]):has([data-live-grid]) .studio-columns {
+    display:grid; grid-template-columns:143px minmax(0,1fr) 96px 128px; padding:9px 52px 9px 10px; margin-bottom:2px;
+    border-radius:var(--radius-sm); background:var(--surface-elevated); color:var(--text-secondary); font-size:var(--fs-footnote); font-weight:600;
+  }
+  [data-catalog="rows"] .card { padding-right:296px; }
+  [data-catalog="rows"] .card .badge-uptime {
+    position:absolute; left:calc(100cqi - 285px); right:auto; top:50%; bottom:auto; transform:translateY(-50%);
+    color:var(--text-secondary); background:transparent; font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+}
+@container catalog (min-width:540px) {
+  [data-catalog="spot"] .live-sec.featured .card:first-child .card-body {
+    align-self:stretch; align-items:center; padding:20px 26% 68px 34px;
+    background:linear-gradient(90deg,#0b0914ee 0%,#0b0914a6 46%,transparent 92%);
+  }
+  [data-catalog="spot"] .featured .card:first-child .card-title { color:white; font-weight:750; -webkit-line-clamp:2; }
+  [data-catalog="spot"] .featured .card:first-child .card-body::after {
+    position:absolute; bottom:22px; left:34px; content:'▶　바로 보기'; border-radius:var(--radius-ms); padding:10px 18px;
+    background:var(--media-on); color:#212327; font-weight:650; font-size:var(--fs-body); line-height:1.15;
+    box-shadow:none;
+    transition:transform var(--dur-2) var(--ease-out), filter var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+  }
+  [data-catalog="spot"] .featured .card:first-child:hover .card-body::after {
+    filter:brightness(.92);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-catalog="spot"] .featured .card:first-child .card-body::after { transition:none; }
+    [data-catalog="spot"] .featured .card:first-child:hover .card-body::after { transform:none; }
+  }
+  :root[data-motion="reduced"] [data-catalog="spot"] .featured .card:first-child .card-body::after { transition:none; }
+  :root[data-motion="reduced"] [data-catalog="spot"] .featured .card:first-child:hover .card-body::after { transform:none; }
+  /* 배지·글·단추는 같은 34px 안쪽 선에 — 배지만 24px 라 제목·'바로 보기'와 왼쪽 끝이 어긋났다 */
+  [data-catalog="spot"] .featured .card:first-child .badge-viewers { top:18px; left:86px; bottom:auto; }
+  [data-catalog="spot"] .featured .card:first-child .badge-live { top:20px; left:34px; }
+  [data-catalog="spot"] .featured .card:first-child .badge-new { top:18px; left:78px; }
+  [data-catalog="spot"] .featured .card:first-child .badge-new ~ .badge-viewers { left:126px; }
+  [data-catalog="spot"] .featured .card:first-child .badge-adult { top:18px; right:34px; }
+  [data-catalog="spot"] .featured .card:first-child .card-avatar { align-self:center; }
+  [data-catalog="spot"] .featured .card:first-child .thumb .card-ml-add { top:auto; right:34px; bottom:22px; width:36px; height:36px; }
+  [data-catalog="spot"] .featured .card:first-child .badge-uptime { bottom:28px; right:82px; }
+  /* 불러오는 중에도 첫 칸이 대표 방송 크기 — 다 받으면 아래 목록이 통째로 밀렸다. 로그아웃이면 인기 구역이 첫 구역이다 */
+  [data-catalog="spot"] :is([data-live-sec="follow"], [data-live-sec="follow"]:not(:has(.live-sk-grid, [data-live-grid])) ~ [data-live-sec="popular"]) .live-sk-grid .sk-card:first-child { grid-column:1/-1; }
+  [data-catalog="spot"] :is([data-live-sec="follow"], [data-live-sec="follow"]:not(:has(.live-sk-grid, [data-live-grid])) ~ [data-live-sec="popular"]) .live-sk-grid .sk-card:first-child .thumb-sk { aspect-ratio:auto; height:clamp(240px,31cqi,420px); }
+  [data-catalog="spot"] :is([data-live-sec="follow"], [data-live-sec="follow"]:not(:has(.live-sk-grid, [data-live-grid])) ~ [data-live-sec="popular"]) .live-sk-grid .sk-card:first-child .line { display:none; }
+}
+
+/* 단독 시청의 채널 선택기·영상 정보·조작은 각 위치에서 한 번씩만 제공한다. */
+.page-multilive .ml-header .ph-text { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.page-multilive.as-watch:not(.watch-wide) .studio-status { display:none; }
+.page-multilive.as-watch.studio-monitor:not(.w-lt870) .ml-watch-picker { display:none; }
+/* 닫기 — 채널 칩 줄의 × 처럼 가리키면 빨간 원 */
+.studio-channel .studio-close { border-radius:50%; position:absolute; top:50%; right:4px; transform:translateY(-50%); width:24px; height:24px; padding:0; opacity:.42; transition:opacity var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.studio-channel:is(:hover, :focus-within) .studio-close { opacity:1; }
+@media (hover: none) { .studio-channel .studio-close { opacity:1; } }
+.studio-close svg { width:12px; height:12px; }
+.studio-channel .icon-btn.studio-close:hover { color:var(--on-danger); background-color:var(--danger-fill); box-shadow:none; }
+.page-multilive.as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-main:has(.ml-watch-info:not([hidden]) .mwi-actions)
+  .ml-single-target:not(:fullscreen) .ml-more-pane :is([data-ml="info"], [data-mw="external"], [data-mw="subscribe"], [data-mw="gift"], [data-mw="follow"]) { display:none; }
+.page-multilive.as-watch .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) .ml-more-pane .ml-menu-item:is([data-mw="chatmode"], [data-mp="diag"]) { display:none; }
+/* 보기를 바꾸는 단추(PiP·화면 넓게·영상과 채팅·영상만 전체 화면)는 앞의 담기·설정과 한 칸 띄운다. 좁아서 전체 화면만 남아도 같다. */
+@container (min-width:661px) { .page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-bar [data-mp="pip"] { margin-left:12px; } }
+@container (max-width:520px) { .page-multilive.as-watch .ml-pane.ml-single-target .ml-pane-bar [data-mp="fullscreen"] { margin-left:8px; } }
+@container (min-width:521px) {
+  .page-multilive.as-watch .ml-pane.ml-single-target .ml-more-pane .ml-menu-item:is([data-mw="shot"],[data-mw="bookmark"],[data-mw="fullchat"],[data-mp="pip"]) { display:none; }
+}
+@container ml-main (max-width:620px) {
+  .page-multilive.as-watch .mwi-name { flex-wrap:wrap; }
+  /* 단추가 접힌 폭에서는 정보 사이의 여백을 줄이고 긴 항목은 다음 줄에 둔다. */
+  .as-watch .ml-watch-info .mwi-meta { column-gap: 8px; }
+  .as-watch .ml-watch-info .mwi-pill-cat { padding-inline: 6px; }
+  /* 줄이 바뀔 수 있는 폭에서는 항목 앞 구분점 대신 간격으로 구분한다. */
+  .as-watch .ml-watch-info .mwi-meta .mwi-pill::before { content:none; }
+  .page-multilive.as-watch .mwi-followers { display:inline-flex; margin-left:0; }
+}
+
+/* 멀티라이브에서 채널 수는 가득 찼을 때 채널 고르기 단추에 표시한다. */
+
+.page-multilive:not(.as-watch) .ml-header:has(.ml-add-full:not([hidden])) .ml-count { display:none; }
+.ml-focus-controls[hidden] + .ml-menu-sep { display:none; }
+.page-multilive:not(.as-watch) .ml-pane-avatar { pointer-events:none; cursor:default; }
+.page-multilive:not(.as-watch) .ml-pane:has(.ml-state-retry[data-mode="retry"]:not([hidden])) .ml-more-pane [data-ml="retry"] { display:none; }
+@container (width > 520px) {
+  .page-multilive:not(.as-watch) .ml-more-pane :is([data-ml="watch"],[data-ml="select"]) { display:none; }
+}
+.page-multilive.studio-mixing .ml-body:not(:fullscreen) .ml-pane:not(:fullscreen) .ml-vol { display:none; }
+@container ml-main (max-width:620px) {
+  .ml-focus-info .mwi-name { flex-wrap:wrap; }
+  .ml-focus-info .mwi-followers { display:inline-flex; margin-left:0; }
+}
+/* 포커스 채널 카드가 로드되면 같은 채널의 제목과 지표를 다시 쓰지 않는다.
+   카드가 떴는지는 정보 칸의 .hero-ready(ml-watch-info.js)로 본다 — 무대의 :has(… .mwi-hero) 로 보면 정보 칸의 글자 하나만 바뀌어도(팔로워 수
+   올라가기는 프레임마다) 메인 패인 전체의 스타일을 다시 계산해, 메인을 바꾼 직후 0.6초 동안 프레임마다 긴 계산이 났다. */
+.page-multilive:not(.as-watch) .ml-stage.has-info > .ml-focus-info.hero-ready:not([hidden]) ~ .ml-first:not(:fullscreen):not([data-ml-chrome]) .studio-caption strong,
+.page-multilive:not(.as-watch) .ml-stage.has-info > .ml-focus-info.hero-ready:not([hidden]) ~ .ml-first:not(:fullscreen) :is(.studio-caption small, .studio-meta, .studio-audience, .ml-pane-statrow, .ml-pane-vb) {
+  display:none;
+}
+/* 모션 줄이기·절약 — 등장·닫힘·믹서 전환을 바로 끝 상태로 */
+@media (prefers-reduced-motion: reduce) {
+  .studio-mixer:not([hidden]), .studio-channel, .ml-header > .studio-bar:is(.expanded,.leaving) { animation:none; }
+  .studio-mix .ml-vol, .studio-channel .studio-close, .studio-pick { transition:none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.studio-mixer:not([hidden]), .studio-channel, .ml-header > .studio-bar:is(.expanded,.leaving)) { animation:none; }
+:root[data-motion="reduced"] :is(.studio-mix .ml-vol, .studio-channel .studio-close, .studio-pick) { transition:none; }
+}
+
+/* 구독·선물은 같은 높이로 붙이고, 중간 폭에서는 왼쪽 방송 제목에 먼저 자리를 준다. 선물 단추가 없으면(support.js giftEnabled) 원래 배치 그대로. */
+.as-watch .ml-watch-info .mwi-actions .mwi-btn { border-radius:var(--radius-ms); }
+.as-watch .ml-watch-info .mwi-actions .mwi-gift { color:var(--subscription); background:var(--subscription-bg); box-shadow:none; }
+.as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) .mwi-btn:not(.icon) { padding-inline:12px; }
+@container ml-main (max-width:760px) {
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) .mwi-btn:not(.icon) { width:36px; padding:0; }
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) .mwi-btn:not(.icon) > span { display:none; }
+}
+@container ml-main (328px <= width <= 520px) or (560px <= width <= 760px) {
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) .mwi-btn:is(.mwi-sub,.mwi-gift) { width:auto; padding-inline:9px; }
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) .mwi-btn:is(.mwi-sub,.mwi-gift) > span { display:inline; }
+}
+@container ml-main (max-width:520px) {
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) [data-mwi="channel"] { margin-right:auto; }
+}
+@media (forced-colors:none) {
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar .ml-pane-btn:not([data-mp="play"],[aria-expanded="true"],.recording):hover {
+    background:rgb(255 255 255 / 16%);
+  }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) .chat-line.msg[data-role="streamer"]:not(.own,.mention,.highlighted) .msg-row > .text {
+    background:var(--cs-accent-soft); box-shadow:inset 3px 0 var(--primary-text);
+  }
+}
+
+/* 단독 재생에서는 조작과 채널 정보를 같은 여백에 맞춘다. */
+.as-watch .ml-watch-info .mwi-meta { font-variant-numeric:tabular-nums; }
+.as-watch .ml-watch-info .mwi-actions .mwi-btn:focus-visible { outline:2px solid var(--primary-text); outline-offset:2px; }
+@container ml-main (min-width:364px) and (max-width:520px) {
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) [data-mwi="channel"]:not(.icon) { width:auto; padding-inline:9px; }
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) [data-mwi="channel"]:not(.icon) > span { display:inline; }
+}
+@media (forced-colors:none) {
+  .as-watch .ml-watch-info .mwi-actions .mwi-btn.mwi-gift { box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent); }
+  .as-watch .ml-watch-info .mwi-actions .mwi-btn.mwi-gift:is(:hover,:focus-visible) { box-shadow:inset 0 0 0 1px currentColor; }
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-vol:is(:hover,:focus-within) { background:rgb(255 255 255 / 12%); border-radius:var(--radius-pill); }
+  .as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar .ml-pane-btn:not(.recording):active { box-shadow:inset 0 0 0 2px var(--ml-media-accent); }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) .chat-notice {
+    border-radius:var(--radius-sm);
+    background:color-mix(in srgb,var(--cs-accent-soft) 48%,var(--cs-canvas));
+    box-shadow:inset 0 0 0 1px var(--cs-edge), inset 3px 0 var(--primary-text);
+  }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) .chat-input:not(:focus-within) {
+    background:color-mix(in srgb,var(--cs-ink) 3%,var(--cs-canvas));
+  }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) .chat-input > input[type="text"]:focus {
+    background:var(--cs-canvas); box-shadow:none;
+  }
+}
+
+/* 중간 폭에서는 이름과 버튼만 첫 줄을 공유하고 제목과 지표는 남은 폭 전체를 쓴다. */
+@container ml-main (520px < width <= 660px) {
+  .as-watch .ml-watch-info .mwi-hero:has(.mwi-gift) {
+    display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:3px 10px;
+  }
+  .as-watch .ml-watch-info .mwi-hero:has(.mwi-gift) .mwi-id { display:contents; }
+  .as-watch .ml-watch-info .mwi-hero:has(.mwi-gift) .mwi-avatar { grid-area:1/1; width:36px; height:36px; }
+  .as-watch .ml-watch-info .mwi-hero:has(.mwi-gift) .mwi-name { grid-area:1/2; min-width:0; }
+  .as-watch .ml-watch-info .mwi-actions:has(.mwi-gift) { grid-area:1/3; gap:6px; }
+  .as-watch .ml-watch-info .mwi-hero:has(.mwi-gift) :is(.mwi-title,.mwi-meta) { grid-column:2/-1; min-width:0; }
+}
+
+/* ── 영상 우선 배치 ── .page-multilive[data-ml-design="video"] 일 때만 무대에 .ml-video 가 붙는다(기본 꺼짐).
+   영상 자리는 ml-cards.js paneGeometry 가 정하고 ml-layout.js 가 --mv-* 로 적는다. 상태 판·로더·가운데 재생·선택 고리도 같은 자리를 쓴다.
+   data-ml-chrome — below(영상 아래 줄)·top(영상 맨 위 줄)·min(단추 하나). data-ml-u — 조작 가능 폭의 단계(videoStep). */
+.ml-stage.ml-video { --ml-bar-h:44px; } /* ml-cards.js VIDEO_BAR_H 와 같은 값 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) { background:transparent; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > :is(iframe,.ml-pane-state) { left:var(--mv-x); top:var(--mv-y); right:auto; bottom:auto; width:var(--mv-w); height:var(--mv-h); margin:0; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > :is(.ml-center-play,.ml-buffer) { top:calc(var(--mv-y) + var(--mv-h) / 2); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-paused-label { top:calc(var(--mv-y) + var(--mv-h) / 2 + 36px); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)::after { inset:var(--mv-y) var(--mv-x) calc(100% - var(--mv-y) - var(--mv-h)); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .studio-audience { display:none !important; } /* 지표는 줄에 한 번만 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-rec-badge { top:calc(var(--mv-y) + 8px); left:calc(var(--mv-x) + 8px); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):not([data-ml-chrome="below"]) > .ml-rec-badge { top:calc(var(--mv-y) + 50px); }
+/* 조작 줄 — 아래 막대(고르기·재생·소리)와 위 막대(옮기기·더 보기)가 한 줄의 양 끝을 나눠 쓴다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > :is(.ml-pane-bar,.ml-pane-top) { left:var(--mv-x); right:calc(var(--mv-x) + var(--mv-cover, 0px)); top:var(--mv-row); bottom:auto; height:var(--ml-bar-h); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-bar { padding:0 48px 0 8px !important; gap:2px; border-top:0; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-top { z-index:4; align-items:center; justify-content:flex-end; gap:0; padding:0 2px !important; background:none; opacity:1; visibility:visible; transform:none; pointer-events:none; --text-on-media:var(--text-primary); --primary-text:inherit; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-top > :not([data-mp="more"]) { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-top > [data-mp="more"] { pointer-events:auto !important; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-pane-btn { width:44px; height:44px; padding:8px; background-clip:content-box; border-radius:15px; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-pane-btn svg { width:18px; height:18px; filter:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.ml-pane-btn,.ml-ident):focus-visible { outline:2px solid var(--ml-media-accent, var(--primary-text)); outline-offset:-3px; }
+/* 고르기 — 이름 칸 전체가 실제 단추다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .studio-caption { height:44px; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .studio-caption small { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-ident { position:absolute; inset:0; z-index:2; min-width:44px; padding:0; border:0; border-radius:var(--radius-sm); background:none; cursor:pointer; pointer-events:auto !important; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) { --ml-sel-ring:var(--primary-text); border-radius:8px; box-shadow:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)::after { border-radius:8px; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-bar { background:var(--surface-elevated); } /* 채널 색은 번호 밑줄에만 — 색 번짐·그라데이션은 걷는다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .studio-face { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.studio-caption,.ml-pane-tag) > .studio-number { position:static; display:inline-flex; align-items:center; justify-content:center; gap:1px; min-width:22px; height:22px; padding:0 5px; border-radius:6px; font-size:var(--fs-caption); background:var(--surface-base); color:var(--text-primary); box-shadow:inset 0 -2px 0 var(--ml-ring); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen).selected :is(.studio-caption,.ml-pane-tag) > .studio-number { background:var(--primary-dim); color:var(--primary-text); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen).selected :is(.studio-caption,.ml-pane-tag) > .studio-number::before { content:"✓"; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="560"] .studio-meta { display:flex; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-main] .studio-name::after { content:"메인"; flex:none; font-size:var(--fs-micro); font-weight:700; color:var(--text-secondary); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-main="pin"] .studio-name::after { content:"메인 고정"; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.studio-main,.studio-heard > span,.studio-here > svg) { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.studio-here,.studio-heard) { padding:1px 6px; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen).audible .studio-heard { display:inline-flex; }
+/* 폭 단계 — 줄에서 접힌 명령은 모두 더 보기에 있다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-bar > :not(.studio-caption) { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):not([data-ml-u="0"],[data-ml-u="144"]) > .ml-pane-bar > .ml-vol { display:inline-flex; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):is([data-ml-u="320"],[data-ml-u="420"],[data-ml-u="560"]) > .ml-pane-bar > [data-mp="play"] { display:grid; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):is([data-ml-u="420"],[data-ml-u="560"]) > .ml-pane-bar > [data-mp="gear"] { display:grid; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="560"] > .ml-pane-bar > [data-ml="single"] { display:grid; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="560"] > .ml-pane-bar { padding-left:52px !important; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="560"] > .ml-pane-top > .ml-drag { display:grid; margin-right:auto; pointer-events:auto !important; }
+/* 음량 — 자리가 되면 줄 안에 펼쳐 두고, 아니면 더 보기에서(영상 아래 자막 위에 판을 띄우지 않는다) */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-vol::before { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-vol { padding-right:0; background:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-vol .ml-vol-range { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):is([data-ml-u="420"],[data-ml-u="560"]) .ml-vol .ml-vol-range { display:block; position:static; width:84px; height:44px; margin:0 6px 0 0; opacity:1; }
+/* 위쪽 줄 — 평소에는 이름표와 더 보기만 남기고, 가리키거나 초점이 오면 펼친다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"] > .ml-pane-bar { transition:opacity .12s ease; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"]:not(.ctl-visible,.paused) > .ml-pane-bar { opacity:0; visibility:hidden; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"]:not(.ctl-visible,.paused) > .ml-pane-bar :is(button,input,.ml-vol) { pointer-events:none !important; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"] > .ml-pane-tag { display:inline-flex; left:calc(var(--mv-x) + 8px); top:calc(var(--mv-y) + 11px); bottom:auto; max-width:calc(var(--mv-w) - var(--mv-cover, 0px) - 60px); background:#101620; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-tag > :is(img,i) { display:none; } /* 번호와 이름만 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"].audible > .ml-pane-tag::after { content:"듣는 중"; flex:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"]:not(.ctl-visible,.paused) > .ml-pane-top > .ml-drag { display:none; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):is([data-ml-chrome="top"]:not(.ctl-visible,.paused),[data-ml-u="0"]) > .ml-pane-top > [data-mp="more"] { --text-on-media:#f8fafc; background-color:#101620; }
+/* 단추 하나 — 번호와 더 보기 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="0"] > :is(.ml-pane-bar,.ml-pane-tag) { display:none; } /* 번호는 단추에 있다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="0"] > .ml-pane-top > [data-mp="more"] { display:flex; align-items:center; justify-content:center; gap:1px; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="0"] > .ml-pane-top > [data-mp="more"]::before { content:attr(data-n); font-size:var(--fs-tiny); font-weight:700; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-u="0"] > .ml-pane-top > [data-mp="more"] svg { width:14px; height:14px; }
+/* 메뉴 — 아래 줄이면 줄 위로, 위쪽 줄이면 줄 아래로. 좁은 칸은 칸 전체를 쓰고 안에서 굴린다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-menu { right:calc(var(--mv-x) + var(--mv-cover, 0px) + 4px); top:auto; bottom:calc(100% - var(--mv-row) + 4px); max-height:calc(var(--mv-row) - 8px); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-chrome="top"] > .ml-pane-menu { top:calc(var(--mv-row) + 46px); bottom:auto; max-height:calc(100% - var(--mv-row) - 50px); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):is([data-ml-u="0"],[data-ml-u="144"],[data-ml-u="224"]) > .ml-pane-menu { top:4px; bottom:auto; max-height:calc(100% - 8px); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-more-pane .ml-narrow-only { display:flex; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-more-pane .ml-menu-about { display:grid; padding:6px 9px; white-space:normal; overflow-wrap:anywhere; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-menu .ml-menu-item { min-height:44px; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-video-menu > .ml-menu-sep { display:block; }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-video-vol { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 9px; font-size:var(--fs-footnote); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .ml-video-vol input { flex:1; min-width:120px; height:44px; }
+/* 맨 위 층에 띄운 메뉴(ml-pane-controls.js liftMenu) — 자리와 높이는 인라인으로 온다 */
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-menu[popover] { position:fixed; right:auto !important; bottom:auto !important; box-sizing:border-box; width:248px; min-width:0; max-width:calc(100vw - 16px); height:auto; margin:0; border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.18); }
+.ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-gear-menu[popover] { width:272px; }
+/* 좁은 머리줄의 채팅 열기 — 영상 위에 뜨는 '채팅' 알약은 마지막 패인의 조작 줄을 덮는다 */
+.studio-chat-open.btn { display:none; }
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-body:not(:fullscreen) > .chat-reopen { display:none; }
+@container ml-header (max-width:1040px) {
+  .page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header .studio-toggle.btn { margin-right:0; }
+  .page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header .studio-chat-open.btn { display:inline-flex; flex:none; align-items:center; height:30px; margin-right:auto; padding:0 12px; font-size:var(--fs-footnote); line-height:1; }
+}
+/* 머리줄의 패인별 조작 — 단추 하나만 놓인 패인이 있을 때만 */
+.ml-header .studio-panes[hidden] { display:none; }
+/* 머리줄 치수 — 높이 44, 본문은 그 아래 8(무대 높이 = 창 − 60). 단추 면은 30 그대로 두고 누르는 영역만 44×44 로 넓힌다.
+   창 맨 위 8px 의 끌기 띠(.content-drag, z 40)보다 위에 둔다 — 단추 윗부분을 눌러도 창이 끌렸다. 머리줄의 빈 곳은 스스로 끌기 영역이다.
+   채널 추가(.ch-add)는 ::after 가 광택 띠라, 여기서는 그 자리를 누르는 영역으로 쓴다(넘침을 자르지 않게). */
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header { z-index:41; box-sizing:border-box; height:44px; padding:0 var(--sp-sm); gap:6px; }
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-body { margin-top:var(--sp-sm); padding-top:0; }
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-body > .ml-addbar { top:0; }
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header :is(.live-mode-seg > .seg, .studio-bar :is(.seg,.ml-tb-icon), .studio-toggle, .studio-chat-open, .ml-more > .ml-tb-icon, .ml-add) { position:relative; overflow:visible; }
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header :is(.live-mode-seg > .seg, .studio-bar :is(.seg,.ml-tb-icon), .studio-toggle, .studio-chat-open, .ml-more > .ml-tb-icon, .ml-add)::after {
+  content:""; display:block; position:absolute; z-index:0; inset:50% auto auto 50%; width:max(100%, 44px); height:44px; transform:translate(-50%, -50%); transition:none;
+  background:none; opacity:1; pointer-events:auto;
+}
+/* 좁은 단추는 넓힌 영역이 이웃을 덮지 않게 폭도 44 — 글자를 접은 보기 전환, 번호, 두 글자 단추(글꼴에 따라 38px 까지 좁다) */
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header :is(.live-mode-seg > .seg, .studio-panes > .seg, .studio-bar .ml-tb-text) { min-width:44px; justify-content:center; }
+@container ml-header (min-width:1040.01px) and (max-width:1159.98px) { .page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header .studio-multi .studio-icon { width:44px; } }
+@container ml-header (max-width:1040px) { .page-multilive[data-ml-design="video"]:not(.as-watch) .ml-header .studio-multi { row-gap:14px; } } /* '제어' 안의 두 줄 */
+/* 보낼 곳 — 입력칸 바로 위 한 줄 */
+.ml-chat-to { flex:none; display:flex; align-items:center; min-height:28px; padding:0 12px; overflow:hidden; font-size:var(--fs-footnote); font-weight:600; line-height:16px; color:var(--text-secondary); border-top:1px solid var(--border-subtle); }
+.ml-chat-to[hidden] { display:none; }
+.ml-chat-to[data-state="ok"] { color:var(--primary-text); }
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-mc-send-to { display:none; } /* 보낼 곳은 한 번만 */
+.page-multilive[data-ml-design="video"]:not(.as-watch) .ml-body:not(.chat-overlay) > .ml-chat.narrow-open { max-width:min(320px, calc(100% - 16px)); }
+@media (forced-colors: active) {
+  .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.ml-pane-btn,.ml-ident):focus-visible { outline-color:Highlight; }
+}
+
+/* ── '영상 중심' 프리셋 ── .page-multilive[data-vf="quiet"](ml-quiet.js, 기본 없음)일 때만. 앱 전역 토큰은 그대로 두고 이 화면 안에서만 다시 짝짓는다.
+   A 무대·머리줄·여백 · B 패인과 조작 · C 공유 도크·균등 제목 줄·시네마 · D 단독 보기 · E 도킹 채팅·믹서 · 고대비·모션 줄이기. */
+.page-multilive[data-vf="quiet"] {
+  --vf-ground:#0b0d10; --vf-panel:#15181d; --vf-raised:#242830; --vf-line:#2a2e35; --vf-text:#f4f5f7; --vf-muted:#acb3bf;
+  --vf-active:#52e3b1; --vf-on-active:#09251d; --vf-soft:#16382f; --vf-live:#ff7884;
+  --surface-base:var(--vf-panel); --surface-elevated:var(--vf-raised); --border-subtle:var(--vf-line);
+  --text-primary:var(--vf-text); --text-secondary:var(--vf-muted); --text-tertiary:var(--vf-muted);
+  --primary-text:var(--vf-active); --primary-dim:var(--vf-soft); --focus-page:var(--vf-active); --live-text:var(--vf-live);
+  --air-panel:var(--vf-panel); --air-line:var(--vf-line);
+  color:var(--vf-text); background:var(--vf-ground);
+}
+:root[data-theme="light"] .page-multilive[data-vf="quiet"] {
+  --vf-ground:#edf0f3; --vf-panel:#ffffff; --vf-raised:#e9edf1; --vf-line:#dce1e6; --vf-text:#151b23; --vf-muted:#505c6b;
+  --vf-active:#007350; --vf-on-active:#ffffff; --vf-soft:#d8f6eb; --vf-live:#bb2440;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .page-multilive[data-vf="quiet"] {
+    --vf-ground:#edf0f3; --vf-panel:#ffffff; --vf-raised:#e9edf1; --vf-line:#dce1e6; --vf-text:#151b23; --vf-muted:#505c6b;
+    --vf-active:#007350; --vf-on-active:#ffffff; --vf-soft:#d8f6eb; --vf-live:#bb2440;
+  }
+}
+/* A — 머리줄 44, 본문은 그 아래 8. 영상 우선 배치의 머리줄 치수를 단독 보기에도 */
+.page-multilive[data-vf="quiet"] .ml-header { background:var(--vf-panel); box-shadow:inset 0 -1px 0 var(--vf-line); }
+.page-multilive[data-vf="quiet"].as-watch .ml-header { z-index:41; box-sizing:border-box; height:44px; padding-block:0; }
+.page-multilive[data-vf="quiet"].as-watch .ml-body { margin-top:var(--sp-sm); padding-top:0; }
+.page-multilive[data-vf="quiet"].as-watch .ml-body > .ml-addbar { top:0; }
+.page-multilive[data-vf="quiet"].as-watch .ml-header :is(.live-mode-seg > .seg, .studio-bar :is(.seg,.ml-tb-icon), .studio-toggle) { position:relative; overflow:visible; }
+.page-multilive[data-vf="quiet"].as-watch .ml-header :is(.live-mode-seg > .seg, .studio-bar :is(.seg,.ml-tb-icon), .studio-toggle)::after {
+  content:""; position:absolute; z-index:0; inset:50% auto auto 0; width:100%; height:44px; transform:translateY(-50%); background:none; opacity:1; transition:none;
+}
+/* B — 패인: 그림자·겹친 외곽선 없이 6px 바탕 하나로 나눈다 */
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-stage.ml-cards > .ml-pane:not(:fullscreen,.ml-lifted) { --ml-sel-ring:var(--vf-active); border-radius:var(--radius-sm); box-shadow:none; }
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-stage.ml-cards > .ml-pane[data-deck]:not([data-ml-chrome],:fullscreen) { background:var(--vf-panel); }
+/* 선택 — 1px 고리. 바깥의 어두운 보조선이 밝은 장면에서도 고리를 가른다 */
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-stage.ml-cards > .ml-pane:not(:fullscreen)::after { border-radius:var(--radius-sm); box-shadow:inset 0 0 0 1px rgb(0 0 0 / 55%), inset 0 0 0 2px var(--vf-active); }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) > .ml-pane-bar { background:var(--vf-panel); }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.studio-caption,.ml-pane-tag) > .studio-number { border-radius:var(--radius-xs); background:var(--vf-raised); color:var(--vf-text); box-shadow:none; }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen).selected :is(.studio-caption,.ml-pane-tag) > .studio-number { background:var(--vf-active); color:var(--vf-on-active); }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen).selected :is(.studio-caption,.ml-pane-tag) > .studio-number::before { content:none; }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .studio-caption strong { font-size:var(--fs-caption); font-weight:600; }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen)[data-ml-main] .studio-name::after { padding:3px 7px; border-radius:var(--radius-xs); background:var(--vf-soft); color:var(--vf-active); font-size:var(--fs-tiny); font-weight:650; }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) :is(.ml-pane-btn,.ml-ident):focus-visible { outline:2px solid var(--vf-active); outline-offset:-4px; }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome="top"]:not(:fullscreen) > .ml-pane-tag { background:#101620; }
+/* 재생·소리는 이름 옆(왼쪽), 설정·크게는 더 보기 옆(오른쪽) */
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen) .studio-caption { flex:0 1 auto; }
+.page-multilive[data-vf="quiet"] .ml-stage.ml-video.ml-cards > .ml-pane[data-ml-chrome]:not(:fullscreen):not([data-ml-u="0"]) > .ml-pane-bar > .grow { display:block; flex:1 1 0; min-width:0; }
+.page-multilive[data-vf="quiet"] .studio-meta { font-weight:650; }
+.page-multilive[data-vf="quiet"] .studio-meta b::before { background:currentColor; }
+/* C1 — 공유 도크: 채팅은 보조 영상 아래 빈 자리에 놓인다(노드는 그대로, 자리만). 열 폭은 포커스 분할선이 맡는다 */
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-body[data-vf-dock="side"] > .ml-main { margin-right:0; }
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-body[data-vf-dock="side"] > .chat-splitter { display:none; }
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-body[data-vf-dock="side"] > .ml-chat { position:absolute; right:0; bottom:0; width:var(--vf-side) !important; height:var(--vf-rest); }
+.page-multilive[data-vf="quiet"]:not(.as-watch) .ml-body[data-vf-dock="side"][data-vf-at="left"] > .ml-chat { right:auto; left:0; }
+/* C2 — 균등 4개의 제목 줄. 패인은 줄 위에 제 높이로, 제목은 그 아래 46px */
+.ml-stage[data-vf-meta] > .ml-pane { align-self:start; height:var(--vf-need); }
+.ml-vf-meta { align-self:end; box-sizing:border-box; height:46px; min-width:0; display:flex; align-items:center; gap:12px; padding:0 14px; pointer-events:none; color:var(--vf-text); font-size:var(--fs-caption); }
+.ml-vf-meta[hidden] { display:none; }
+.ml-vf-meta > .ellipsis { flex:1; min-width:0; }
+.ml-vf-meta > :last-child { flex:none; color:var(--vf-muted); font-size:var(--fs-footnote); font-variant-numeric:tabular-nums; }
+.ml-stage.ml-moving > .ml-vf-meta { opacity:0; }
+/* C3 — 시네마: 둘레의 면만 바탕 쪽으로 물린다. 영상은 원색 그대로 */
+.page-multilive[data-vf="quiet"][data-studio="cinema"]:not(.as-watch) { --air-panel:color-mix(in srgb, var(--vf-panel) 92%, var(--vf-ground)); --surface-base:var(--air-panel); }
+/* 정보 칸(포커스 메인 아래·단독 보기) 공통 — 34px 탭 */
+.page-multilive[data-vf="quiet"] :is(.ml-focus-info,.ml-watch-info) { border-radius:var(--radius-sm); padding-inline:18px; box-shadow:none; }
+.page-multilive[data-vf="quiet"] :is(.ml-focus-info,.ml-watch-info) .segmented.mwi-tabs,
+.page-multilive[data-vf="quiet"] :is(.ml-focus-info,.ml-watch-info) .segmented.mwi-tabs .seg { height:34px; }
+.page-multilive[data-vf="quiet"] :is(.ml-focus-info,.ml-watch-info) .segmented.mwi-tabs .seg.active::after { height:2px; }
+.page-multilive[data-vf="quiet"] .mwi-pill-live i { background:currentColor; box-shadow:none; }
+/* D — 단독 보기: 채널 머리 68px 한 줄만 남기고 영상을 키운다 */
+.page-multilive[data-vf="quiet"].as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-main > .ml-stage { max-height:calc(100% - 68px); }
+.page-multilive[data-vf="quiet"].as-watch .ml-pane { border-radius:var(--radius-sm); }
+@media (forced-colors: none) {
+  .page-multilive[data-vf="quiet"].as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-pane.ml-single-target:not(:fullscreen) .ml-pane-bar { background:#15181d; border-top-color:#2a2e35; }
+  .page-multilive[data-vf="quiet"].as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-pane-bar [data-mp="play"]:not(:hover,:focus-visible) { color:#f4f5f7; background:none; }
+  .page-multilive[data-vf="quiet"].as-watch:not(.watch-wide) .ml-body:not(:fullscreen) .ml-single-target:not(:fullscreen) .ml-live-pill.at-edge + .ml-live-now { color:#ff7884; background:none; box-shadow:none; }
+}
+.page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-tabbar { margin-bottom:10px; }
+.page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-body .grid:not(.clip-grid) { grid-template-columns:repeat(auto-fill, minmax(min(100%, max(150px, 22%)), 1fr)); gap:12px; }
+@container ml-main (min-width:661px) {
+  /* 이름·제목은 왼쪽 두 줄, 지표는 오른쪽 — DOM 은 그대로 두고 .mwi-id 만 푼다 */
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-hero:not(.is-skeleton) { display:grid; grid-template-columns:auto minmax(120px,1fr) auto auto; grid-template-rows:auto auto; align-content:center; align-items:center; gap:2px 14px; min-height:68px; padding:0; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-hero.is-skeleton { min-height:68px; padding:0; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-hero:not(.is-skeleton) .mwi-id { display:contents; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-avatar { grid-area:1 / 1 / 3 / 2; width:44px; height:44px; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-name { grid-area:1 / 2; align-self:end; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-title { grid-area:2 / 2; align-self:start; display:block; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-caption); font-weight:500; line-height:18px; color:var(--vf-muted); }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-meta { grid-area:1 / 3 / 3 / 4; flex-wrap:nowrap; margin-top:0; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-actions { grid-area:1 / 4 / 3 / 5; }
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-name h2 { font-size:var(--fs-subhead); font-weight:700; }
+}
+/* 자리가 모자라면 지표를 이름 옆으로 물리지 않고 분류·누적부터 접는다 — 시청자와 시간은 남긴다 */
+@container ml-main (min-width:661px) and (max-width:1000px) {
+  .page-multilive[data-vf="quiet"].as-watch .ml-watch-info .mwi-meta > .mwi-pill:not(.mwi-pill-live,.mwi-pill-time,:only-child) { display:none; }
+}
+/* E — 도킹 채팅: 머리 48px, 이름 색만 절제하고 본문은 또렷하게 */
+.page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat { border-radius:var(--radius-sm); outline-color:transparent; --cs-canvas:var(--vf-panel); }
+.page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat .chat-header { min-height:48px; padding-inline:14px; }
+@media (forced-colors: none) {
+  .page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) { --cs-surface:var(--vf-raised); --cs-time:var(--vf-muted); --cs-field:var(--vf-raised); }
+  .page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat.chat-skin:not(.narrow-open) :is(.chat-header,.chat-input:not(:focus-within)) { background:var(--vf-panel); }
+}
+.page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat .chat-line .text { line-height:1.5; }
+/* 이름이 길면 채널 이름부터 줄인다 — 연결 상태는 남긴다 */
+.page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat .chat-header > .ml-chat-target { flex:0 1 auto; min-width:0; }
+.page-multilive[data-vf="quiet"] .ml-body:not(.chat-overlay) > .ml-chat .chat-header:not(.tools-open) > .chat-state { flex:none; }
+/* 믹서 — 면 한 겹에 1px 구분선. 들리는 채널만 강조한다 */
+.page-multilive[data-vf="quiet"] .studio-mixer { padding:8px 4px; gap:0; border-radius:var(--radius-sm); box-shadow:none; }
+.page-multilive[data-vf="quiet"] .studio-mix { --deck-tint:var(--vf-panel); padding:4px 12px; border-radius:0; background:none; }
+.page-multilive[data-vf="quiet"] .studio-mix + .studio-mix { box-shadow:inset 1px 0 0 var(--vf-line); }
+.page-multilive[data-vf="quiet"] .studio-mix .studio-face { box-shadow:none; }
+.page-multilive[data-vf="quiet"] .studio-mix .studio-number { background:var(--vf-raised); color:var(--vf-text); }
+.page-multilive[data-vf="quiet"] .studio-mix:has([data-listen].active) .studio-number { background:var(--vf-active); color:var(--vf-on-active); }
+.page-multilive[data-vf="quiet"] .studio-mixer :is(button,input):focus-visible { outline:2px solid var(--vf-active); outline-offset:-2px; }
+@media (forced-colors: active) {
+  .page-multilive[data-vf="quiet"] { color:CanvasText; background:Canvas; }
+  .page-multilive[data-vf="quiet"] :is(.ml-header,.studio-mixer,.ml-watch-info,.ml-focus-info,.ml-body > .ml-chat) { background:Canvas; border:1px solid CanvasText; box-shadow:none; }
+  .page-multilive[data-vf="quiet"]:not(.as-watch) .ml-stage.ml-cards > .ml-pane.selected:not(:fullscreen)::after { border:2px solid Highlight; box-shadow:none; }
+  .page-multilive[data-vf="quiet"] .ml-pane.selected .studio-number { outline:2px solid Highlight; }
+  .page-multilive[data-vf="quiet"] .studio-mix + .studio-mix { border-left:1px solid CanvasText; }
+  .page-multilive[data-vf="quiet"] :is(button,input):focus-visible { outline:2px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-multilive[data-vf="quiet"] :is(.ml-stage *, .ml-chat, .studio-mixer, .studio-mixer *, .ml-divider::after) { transition:none; }
+  .page-multilive[data-vf="quiet"] .studio-mixer:not([hidden]) { animation:none; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .page-multilive[data-vf="quiet"] :is(.ml-stage *, .ml-chat, .studio-mixer, .studio-mixer *, .ml-divider::after) { transition:none; }
+:root[data-motion="reduced"] .page-multilive[data-vf="quiet"] .studio-mixer:not([hidden]) { animation:none; }
+}
+
+/* ── 포커스 메인 아래 정보 칸(data-focus-content, ml-watch-info.js focusContent) ─────────────────────────────────
+   칸의 높이는 무대가 정하고(syncFocusInfo) 여기서는 안의 글만 낮춘다 — 남는 자리에 '지금 함께 볼 방송'과 8개씩 넘기는 영상이 들어간다.
+   단독 보기(.ml-watch-info)와 이 표시가 없는 칸은 위 규칙 그대로다. 클래스를 두 번 쓴 것은 위의 :not() 규칙과 같은 명시도로 두려는 것. */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] { padding-inline:14px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] > :last-child { margin-bottom:0; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-hero { min-height:64px; padding:9px 0 8px; gap:11px; align-items:center; overflow:visible; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-avatar { width:38px; height:38px; padding:2px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] :is(.mwi-avatar > img, .mwi-avatar > span) { border-width:1.5px; font-size:var(--fs-callout); }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-avatar .mwi-live-tag { bottom:-4px; padding:0 4px; line-height:11px; letter-spacing:.3px; box-shadow:0 0 0 1.5px var(--air-panel); }
+/* 이름 줄 아래에 제목과 지표를 한 줄로 — 자리가 모자라면 제목만 줄인다 */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-id { display:grid; grid-template-columns:minmax(0,max-content) minmax(max-content,1fr); align-items:center; gap:2px 10px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-id > :is(.mwi-name, .mwi-sk-line) { grid-column:1 / -1; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-name { flex-wrap:nowrap; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-name h2 { font-size:var(--fs-subhead); font-weight:700; line-height:20px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-name .vbadge.mwi-vb { width:14px !important; height:14px !important; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-followers { font-size:var(--fs-tiny); }
+.mwi-live-chip { flex:none; padding:0 5px; border-radius:var(--radius-xxs); background:var(--live-badge); color:#fff; font-size:var(--fs-micro); font-weight:700; line-height:16px; }
+.mwi-live-chip[hidden] { display:none; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-title { display:block; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-caption); font-weight:600; line-height:18px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-meta { flex-wrap:nowrap; margin-top:0; grid-column:-2 / -1; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-id > .mwi-meta:nth-child(2) { grid-column:1 / -1; } /* 꺼진 방송 — 제목이 없다 */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-pill { font-size:var(--fs-tiny); line-height:18px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-pill-cat { height:18px; padding:0; background:none; box-shadow:none; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-pill svg { width:11px; height:11px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-actions { gap:6px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-actions .mwi-btn { height:32px; padding-inline:12px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-actions .mwi-btn.icon { width:32px; padding:0; }
+/* 탭 34px */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-tabbar { margin:0 0 10px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .segmented.mwi-tabs { gap:11px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] :is(.segmented.mwi-tabs, .segmented.mwi-tabs .seg) { height:34px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .segmented.mwi-tabs .seg.active::after { height:2px; }
+/* 소개 한두 줄·태그 한 줄 */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-card { padding:0; }
+.mwi-about-line { display:flex; align-items:baseline; gap:12px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-about-line h3 { flex:none; margin:0; color:var(--text-primary); font-size:var(--fs-footnote); line-height:18px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-desc { flex:0 1 auto; min-width:0; font-size:var(--fs-footnote); line-height:18px; color:var(--text-secondary); white-space:normal; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-desc.empty { color:var(--text-tertiary); }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-desc:not(.open) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content][data-short="true"] .mwi-desc:not(.open) { -webkit-line-clamp:1; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-desc.open { white-space:pre-wrap; }
+.mwi-about .mwi-more-text { flex:none; align-self:flex-end; margin:0; padding:0 4px; font-size:var(--fs-footnote); line-height:18px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-tags { flex-wrap:nowrap; overflow:hidden; margin:8px 0 0; padding-block:2px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-tags.open { flex-wrap:wrap; overflow:visible; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-tags > span { flex:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:var(--radius-xs); font-size:var(--fs-tiny); line-height:18px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-tags > [hidden] { display:none; }
+.mwi-tag-more { flex:none; min-width:32px; padding:0 8px; border-radius:var(--radius-xs); font-size:var(--fs-tiny); font-weight:700; color:var(--text-secondary); }
+.mwi-tag-more:hover { color:var(--text-primary); }
+/* 지금 함께 볼 방송 — 한 줄. 보이지 않는 카드는 만들지 않는다(ml-picks.js InfoPicks) */
+.mwi-recommendations { margin-top:10px; padding:10px 0 12px; border-top:1px solid var(--border-subtle); }
+.mwi-rec-head { display:flex; align-items:center; gap:8px; height:30px; margin-bottom:9px; }
+.mwi-rec-head h3 { flex:none; font-size:var(--fs-callout); font-weight:700; }
+.mwi-rec-slots { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-tiny); color:var(--text-tertiary); }
+.mwi-rec-slots[data-kind="add"] { color:var(--primary-text); }
+.mwi-rec-kind { flex:none; margin-left:auto; font-size:var(--fs-tiny); color:var(--text-tertiary); }
+.mwi-rec-head .mwi-btn.icon { flex:none; width:28px; height:28px; border-radius:var(--radius-sm); color:var(--text-primary); }
+.mwi-rec-row { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; }
+.mwi-rec-row[data-cols="3"] { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.mwi-rec-row[data-cols="2"] { grid-template-columns:repeat(2, minmax(0,1fr)); }
+.mwi-rec-row[data-cols="1"] { grid-template-columns:minmax(0,1fr); }
+.mwi-rec { display:block; min-width:0; overflow:hidden; border-radius:var(--radius-ms); background:var(--surface-elevated); color:var(--text-primary); text-align:left; }
+.mwi-rec-thumb { position:relative; display:block; aspect-ratio:16 / 9; background:var(--surface-overlay); }
+.mwi-rec-thumb > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.mwi-rec-thumb > i { position:absolute; left:6px; bottom:6px; display:flex; align-items:center; gap:6px; padding:0 6px; border-radius:var(--radius-xxs); background:rgba(0,0,0,.78); color:#fff; font-size:var(--fs-micro); font-style:normal; font-weight:700; line-height:18px; font-variant-numeric:tabular-nums; }
+.mwi-rec-thumb > i > b { color:#ff8a95; font-weight:800; }
+.mwi-rec-foot { display:flex; align-items:center; gap:7px; min-height:48px; padding:6px 8px; }
+.mwi-rec-face { position:relative; flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; overflow:hidden; background:var(--surface-overlay); font-size:var(--fs-tiny); font-weight:700; }
+.mwi-rec-face > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.mwi-rec-text { flex:1; min-width:0; }
+.mwi-rec-text :is(strong,small) { display:block; }
+.mwi-rec-text strong { font-size:var(--fs-footnote); line-height:17px; }
+.mwi-rec-text small { font-size:var(--fs-tiny); line-height:15px; color:var(--text-secondary); }
+.mwi-rec-do { flex:none; display:inline-flex; align-items:center; gap:3px; height:24px; padding:0 7px; border-radius:var(--radius-xs); background:var(--primary-dim); color:var(--primary-text); font-size:var(--fs-tiny); font-weight:700; white-space:nowrap; }
+.mwi-rec-do svg { width:10px; height:10px; }
+.mwi-rec:hover:not([aria-disabled],.is-skeleton) { background:var(--surface-overlay); }
+.mwi-rec[aria-disabled] { cursor:default; }
+.mwi-rec[aria-disabled] .mwi-rec-do { background:none; color:var(--text-secondary); }
+.mwi-rec[aria-busy] { opacity:.6; cursor:progress; }
+.mwi-rec-note { grid-column:1 / -1; display:flex; align-items:center; gap:12px; color:var(--text-secondary); font-size:var(--fs-footnote); }
+:is(.mwi-rec-note,.mwi-page-note) .mwi-btn { height:32px; padding-inline:12px; }
+/* 다시보기·클립 — 4열 × 2줄, 그 아래 쪽 막대. 칸이 좁으면 3·2·1열(추천의 열 수와 같은 경계, ml-info-pages.js focusColumns) */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .mwi-grid.mwi-grid.mwi-grid { grid-template-columns:minmax(0,1fr); gap:9px 10px; }
+@container ml-main (min-width:300px) { .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .mwi-grid.mwi-grid.mwi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container ml-main (min-width:460px) { .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .mwi-grid.mwi-grid.mwi-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@container ml-main (min-width:600px) { .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .mwi-grid.mwi-grid.mwi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .card > .thumb { aspect-ratio:16 / 9; border-radius:var(--radius-sm); }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .card-body { padding:5px 0 0; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .card-title { display:block; min-height:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-footnote); line-height:17px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .card-meta { display:none; } /* 조회는 그림 위, 날짜는 낭독 이름과 말풍선에 */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .sk-card { gap:6px; }
+/* 세로 클립도 같은 16:9 틀에 온전히 — 양옆은 멈춘 어두운 면(흐린 복제 그림은 쪽마다 합성 비용이 든다) */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .clip-grid .thumb { background:#0c0e10; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-paged .clip-grid .thumb > img { object-fit:contain; }
+.mwi-paged :is(.mwi-views,.badge-duration) { position:absolute; bottom:6px; padding:0 5px; border-radius:var(--radius-xxs); background:rgba(0,0,0,.78); color:#fff; font-size:var(--fs-tiny); font-weight:600; line-height:17px; font-variant-numeric:tabular-nums; }
+.mwi-paged .badge-duration { right:6px; }
+.mwi-views { left:6px; z-index:2; display:inline-flex; align-items:center; gap:3px; }
+.mwi-views svg { width:9px; height:9px; }
+.mwi-page-note { display:flex; align-items:center; justify-content:center; gap:12px; padding-top:9px; color:var(--text-secondary); font-size:var(--fs-footnote); }
+.mwi-page-note[hidden], .mwi-pager[hidden][hidden], .mwi-pager.foot > [hidden] { display:none; }
+.mwi-pager { font-size:var(--fs-footnote); color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+.mwi-pager.foot { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:4px 8px; min-height:43px; margin-top:9px; border-top:1px solid var(--border-subtle); }
+.mwi-pager.top { display:flex; align-items:center; justify-content:flex-end; gap:4px; margin-bottom:6px; }
+.mwi-page-count { justify-self:end; }
+.mwi-pager.foot > .mwi-page-count { grid-column:3; }
+.mwi-page-nums, .mwi-page-list { display:flex; align-items:center; gap:4px; }
+.mwi-page-nums { grid-column:2; }
+.mwi-pager button { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:28px; height:28px; padding:0 6px; border-radius:var(--radius-sm); color:var(--text-primary); font-size:var(--fs-footnote); font-weight:600; }
+.mwi-pager button:hover:not(:disabled,[aria-current]) { background:var(--surface-elevated); }
+.mwi-pager button:disabled { color:var(--text-tertiary); opacity:.6; cursor:default; }
+.mwi-pager button[aria-current] { background:var(--primary); color:var(--on-primary); font-weight:700; }
+.mwi-pager svg { width:12px; height:12px; }
+.mwi-page-gap { min-width:16px; text-align:center; }
+:is(.mwi-pager button, .mwi-rec, .mwi-tag-more):focus-visible { outline:2px solid var(--primary-text); outline-offset:2px; }
+.mwi-rec:focus-visible { outline-offset:-2px; }
+@media (pointer:coarse) { .mwi-pager button { min-width:40px; height:40px; } }
+/* 좁은 칸 — 팔로워·홈 글자, 그다음 탭 숫자·덧붙인 말부터 접는다. 외부 열기와 시청자·시간은 남긴다 */
+@container ml-main (max-width:599.98px) {
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-followers { display:none; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-actions .mwi-btn:not(.icon) { width:32px; padding:0; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-actions .mwi-btn:not(.icon) > span { display:none; }
+  .mwi-pager.foot > .mwi-page-count { display:none; }
+  .mwi-pager.foot { grid-template-columns:auto 1fr; }
+  .mwi-pager.foot > .mwi-page-nums { justify-self:end; }
+}
+@container ml-main (max-width:459.98px) {
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-hero { gap:9px; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-actions { flex-direction:row; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-id { grid-template-columns:minmax(0,1fr); gap:0; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-meta { grid-column:1; overflow:hidden; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-meta > .mwi-pill { flex:none; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-meta > .mwi-pill-cat { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-count, .mwi-rec-kind { display:none; }
+  .mwi-rec-head .mwi-rec-slots { flex:1; }
+  .mwi-pager.foot { display:flex; flex-wrap:wrap; justify-content:center; padding-block:6px; }
+}
+/* 누적 — 제목과 한 줄을 나눠 쓰거나(460~599px) 아주 좁을 때만 접는다. 그 사이는 지표가 제 줄을 갖는다 */
+@container ml-main (460px <= width < 600px) or (width < 320px) {
+  .page-multilive .ml-focus-info.ml-focus-info[data-focus-content] .mwi-meta > .mwi-pill:not(.mwi-pill-cat,.mwi-pill-live,.mwi-pill-time,.mwi-pill-ended,:only-child) { display:none; }
+}
+/* 아주 낮은 칸(96~139px) — 카드 58px, 추천은 만들지 않는다 */
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content][data-density="compact"] .mwi-hero { min-height:58px; padding:5px 0; gap:10px; }
+.page-multilive .ml-focus-info.ml-focus-info[data-focus-content][data-density="compact"] .mwi-avatar { width:36px; height:36px; }
+@media (forced-colors: active) {
+  .mwi-rec, .mwi-rec-do, .mwi-pager button, .mwi-tag-more { border:1px solid CanvasText; }
+  .mwi-pager button[aria-current] { text-decoration:underline; text-underline-offset:3px; }
+}

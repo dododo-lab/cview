@@ -1,0 +1,187 @@
+/* 목록 도구 줄 끝·라이브 채팅 디자인 — app.css 에서 나눈 묶음(15/15). 앞 파일 다음 순서로 읽혀야 같은 캐스케이드다(index.html·menubar.html). */
+
+/* ══ [메뉴 2차] 목록 도구 줄 끝 — 결과 수 · 갱신 시각 (pages.js listMeta) ═══════════════
+   거르기·정렬·찾기 다음, 줄의 오른쪽 끝. 좁아 줄이 바뀌면 다음 줄 오른쪽 끝으로 간다(카테고리 칩 줄은 늘 아래 한 줄). */
+.list-toolbar .list-meta { margin-left: auto; display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list-meta .list-count { color: var(--text-secondary); font-size: var(--fs-footnote); font-weight: 600; }
+.list-meta .list-count + .freshness::before { content: "·"; margin-right: 8px; color: var(--text-tertiary); }
+/* [메뉴 2차] 검색 — 이어진 구역 실패(라이브·채널이 함께 실패)는 구역 사이 큰 간격(--sp-xxl) 대신 한 묶음으로 붙인다.
+   예전엔 실패 상자 둘이 결과 구역처럼 32px 씩 떨어져, 사이 빈 칸이 사라진 결과 자리처럼 보였다. 자리(라이브·채널 순서)는 그대로. */
+.search-results > .search-source-error + .search-source-error { margin-top: calc(var(--sp-sm) - var(--sp-xxl)); }
+.data-table td.num .unit { margin-left: 1px; font-size: .92em; color: var(--text-tertiary); }
+/* [메뉴 2차] 카테고리 — 고정한 카드는 정보 줄 앞에 '고정' 꼬리표(별 색에만 기대지 않는다). 상세 열기는 카드 전체, 고정은 별 단추 그대로. */
+.category-info .category-pinned-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--primary-dim); color: var(--primary-text); font-weight: 700; font-size: var(--fs-micro); line-height: 1.6; vertical-align: 1px; }
+/* [메뉴 2차] 멀티라이브 채팅 머리줄 — 지금 따라가는(받고 보내는) 채널 이름. 좁으면 이름이 먼저 줄고 연결 상태는 남는다. */
+.ml-chat .chat-header .ml-chat-target { min-width: 0; flex: 0 1 auto; max-width: 14em; color: var(--text-secondary); font-size: var(--fs-footnote); font-weight: 600; }
+.ml-chat .chat-header .ml-chat-target[hidden] { display: none; }
+.ml-chat .chat-header .chat-state { flex: none; }
+
+/* Air — 라이브 단독 보기와 멀티라이브에서 옆에 열린 채팅에 함께 적용한다. 영상 위 채팅은 자체 투명도와 색상을 따른다. */
+@media (forced-colors: none) {
+  :where(.page-multilive .ml-body:not(.chat-overlay) > .ml-chat).chat-skin {
+    --cs-surface: color-mix(in srgb, var(--text-primary) 4%, var(--surface-elevated));
+    --cs-time: color-mix(in srgb, var(--text-tertiary) 78%, var(--text-primary));
+    --cs-field: var(--deck);
+    --cs-accent-soft: color-mix(in srgb, var(--primary-dim) 58%, var(--deck));
+    --cs-tail: none;
+    --cs-corner: var(--radius-xs);
+  }
+  :where(.page-multilive .ml-body:not(.chat-overlay) > .ml-chat).chat-skin .chat-header .chat-state:is(.ok, .warn, .bad):not(:empty) {
+    font-weight: 600; border-radius: var(--radius-pill); padding: 3px 7px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+  :where(.page-multilive .ml-body:not(.chat-overlay) > .ml-chat).chat-skin .chat-input:focus-within {
+    border-top-color: color-mix(in srgb, var(--primary-text) 32%, var(--cs-edge));
+    background: color-mix(in srgb, var(--cs-accent-soft) 45%, var(--cs-canvas));
+  }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin .chat-input :is(input[type="text"], .btn.primary) {
+    border-radius: var(--radius-md);
+  }
+  :where(.page-multilive .ml-body:not(.chat-overlay) > .ml-chat).chat-skin .chat-input > input[type="text"]:enabled {
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  :where(.page-multilive .ml-body:not(.chat-overlay) > .ml-chat).chat-skin .chat-input > input[type="text"]:enabled:focus {
+    box-shadow: none; /* 앱 공통 초점 고리만 남긴다. */
+    background: var(--cs-accent-soft);
+  }
+}
+
+/* ══ 라이브 채팅 디자인 (2026-12-07) ══════════════════════════════════════════════════════════
+   1) 서버 공지 — 한 줄로 접어 두고(긴 공지가 늘 서너 줄을 차지해 채팅이 그만큼 가려졌다) 펼침 단추·공지 글을 누르면 편다.
+   2) 로그인 전 — 꺼진 입력 줄과 '로그인하면…' 안내가 같은 말을 두 번 했다. 안내 한 줄(로그인 단추)만 입력 줄 자리에.
+   3) 연결 기다림 — 빈 칸 한가운데 회색 글 한 줄뿐이던 것을 그림·제목·설명 묶음으로. */
+.chat-notice.collapsed .notice-body { display: block; max-height: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-notice.collapsed .notice-body :is(img, .emoji) { vertical-align: middle; }
+.chat-notice.expandable .notice-body { cursor: pointer; }
+.chat-notice.expandable .notice-body a { cursor: pointer; }
+.chat-notice { align-items: center; }
+.chat-notice:not(.collapsed) { align-items: flex-start; }
+.chat-notice .notice-icon { margin-top: 0; }
+.chat-notice:not(.collapsed) .notice-icon { margin-top: 3px; }
+.notice-more { width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--text-tertiary); }
+.notice-more[hidden] { display: none; }
+.notice-more svg { width: 14px; height: 14px; transition: transform var(--dur-2, 160ms) var(--ease-out, ease-out); }
+.notice-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.chat-notice:not(.collapsed) :is(.notice-more, .notice-x) { margin-top: 0; }
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] .notice-more svg { transition: none; }
+}
+/* 말풍선 스킨 — 공지는 말풍선 면과 같은 색의 둥근 띠. 닉네임은 굵게, 핀은 앱 강조색 */
+.chat-skin .chat-notice { background: var(--cs-accent-soft, var(--cs-surface)); color: var(--cs-sub); border-radius: var(--radius-lg); padding: 7px 6px 7px 12px; box-shadow: var(--cs-shadow); }
+.chat-skin .chat-notice .notice-body strong { color: var(--cs-ink); margin-right: 2px; }
+.chat-skin .chat-notice :is(.notice-more, .notice-x) { color: var(--cs-time); }
+.chat-skin .chat-notice :is(.notice-more, .notice-x):hover { color: var(--cs-ink); background: var(--cs-hover); }
+@media (forced-colors: none) {
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat.chat-skin .chat-notice {
+    border-radius: var(--radius-md); color: var(--cs-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-text) 26%, transparent);
+  }
+  .page-multilive .ml-body:not(.chat-overlay) > .ml-chat .chat-notice :is(.notice-more, .notice-x) {
+    width: 26px; height: 26px; border-radius: var(--radius-sm);
+  }
+}
+
+/* 2) 로그인 안내 한 줄 */
+.chat-input.need-login { display: none; }
+.chat-input-banner.login-cta {
+  display: flex; align-items: center; gap: 10px; margin: 6px var(--sp-md) var(--sp-md); padding: 8px 8px 8px 14px;
+  border-radius: var(--radius-lg); font-size: var(--fs-footnote);
+}
+.chat-input-banner.login-cta[hidden] { display: none; }
+.chat-input-banner.login-cta .cta-text { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.chat-input-banner .cta-login {
+  flex: none; height: 30px; padding: 0 14px; border: 0; border-radius: var(--radius-ms); cursor: pointer;
+  background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 700; box-shadow: none;
+}
+.chat-input-banner .cta-login:hover { filter: brightness(1.05); }
+.chat-input-banner .cta-login:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+.chat-skin .chat-input-banner.login-cta { background: var(--cs-surface); color: var(--cs-sub); box-shadow: var(--cs-shadow); }
+.chat-skin .chat-input-banner .cta-login { background: var(--cs-send); color: var(--cs-send-text); }
+.chat-skin .chat-input-banner .cta-login:hover { filter: none; background: color-mix(in srgb, var(--cs-send), #000 6%); }
+
+/* 3) 연결 기다림 */
+.chat-list > .empty.chat-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.mc-panes.layout-grid .chat-list > .empty.chat-wait { padding-block: 4px; gap: 4px; }   /* 낮은 칸 — 위아래 여백 때문에 넘쳐 아이콘 윗부분이 잘렸다 */
+.mc-panes.layout-grid .chat-wait .wait-icon { margin-bottom: 0; }
+.chat-wait .wait-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px; color: var(--text-tertiary); background: var(--hover); }
+.chat-wait .wait-icon svg { width: 22px; height: 22px; }
+.chat-wait b { font-size: var(--fs-subhead); font-weight: 700; color: var(--text-secondary); }
+.chat-wait small { font-size: var(--fs-footnote); color: var(--text-tertiary); }
+.chat-skin .chat-wait .wait-icon { background: var(--cs-surface); color: var(--cs-time); }
+.chat-skin .chat-wait b { color: var(--cs-ink); }
+.chat-skin .chat-wait small { color: var(--cs-time); }
+
+/* ══ 채팅 화면·메시지 정밀 다듬기 (78차, 2026-12-13) ═══════════════════════════════════════════
+   1) 멘션·키워드·강조 사용자에 걸린 후원·구독 카드 — 일반 줄 강조(.chat-line.mention: 초록 3px 막대·옅은 초록 바탕·왼쪽 8px)가
+      카드 줄에 그대로 걸려 카드가 오른쪽으로 밀리고 카드 밖에 초록 막대가 붙었다. 말풍선과 같은 색(주황·파랑)의 고리를 카드에 두르고
+      자리는 그대로 둔다. '나를 언급'·'키워드' 표지는 보낸 사람 옆(chat-line-html.js).
+   2) 카드 안 작은 글자의 대비 — 시각(다크 2.8~3.2·라이트 4.1:1), 티어 꼬리표(2.7·3.5:1), 미션 글(다크 3.9:1)이 색 바탕 위에서
+      4.5:1 에 못 미쳤다. 바탕(--ev 틴트)과 관계없이 말풍선 스킨 글자색 쪽으로 섞는다.
+   3) 좁은 채팅 칸(300px 이하) — 아바타 34px·간격 8px·시간 칸을 빼면 말풍선 글 폭이 150px 안팎이라 짧은 문장도 두세 줄로 꺾였고,
+      입력칸은 96px(자리 글 '채팅을 …'). 아바타·간격·말풍선 안쪽 여백·입력 줄 간격을 줄여 글 폭을 14px, 입력칸을 28px 넓힌다.
+   줄에는 새 요소·애니메이션·그림자 층을 더하지 않는다(카드 고리는 outline — 칠하는 층이 늘지 않는다). */
+.chat-line.ev:is(.mention, .highlighted) { background: none; box-shadow: none; padding-left: 0; }
+.chat-line.ev.mention .ev-card { outline: 1.5px solid var(--accent-orange); outline-offset: 2px; }
+.chat-line.ev.highlighted:not(.mention) .ev-card { outline: 1.5px solid var(--accent-blue); outline-offset: 2px; }
+/* 고리(2 + 1.5px)는 목록 안쪽 여백(좁은 칸 8px·보통 12px) 안에 든다 — 카드 폭·자리는 다른 카드와 같다 */
+.ev-from .msg-mention { flex: none; margin: 0 0 0 2px; white-space: nowrap; }
+
+.chat-skin .ev-from .chat-time { color: color-mix(in srgb, var(--cs-time), var(--cs-ink) 30%); }
+.chat-skin .ev-detail { color: color-mix(in srgb, var(--ev) 40%, var(--cs-ink)); background: color-mix(in srgb, var(--ev) 18%, transparent); }
+.chat-skin .ev-extra { color: color-mix(in srgb, var(--cs-ink) 88%, var(--ev)); background: color-mix(in srgb, var(--ev) 12%, transparent); }
+
+@container chatpanel (max-width: 300px) {
+  .chat-skin:not(.no-avatars) .chat-list { --cs-av: calc(28px * var(--chat-scale, 1)); }
+  .chat-skin .chat-line.msg { gap: 6px; padding-inline: 4px; }
+  .chat-skin .msg-main { max-width: calc(100% - 6px - var(--cs-av)); }
+  .chat-skin .msg-row { gap: 4px; }
+  .chat-skin .msg-row > .text { padding: 6px 10px; }
+  .chat-skin .chat-avatar { font-size: var(--fs-footnote); }
+  .chat-input { gap: 4px; padding-inline: 8px; }
+  .chat-count { --cc-gap: 4px; } /* 79차 — 글자 수는 입력 줄 간격만큼 당긴다(app-chat-extras .chat-count) */
+  /* 800px 창에서 이모티콘·후원·전송 단추를 유지한 채 안내 문구가 들어갈 공간을 확보한다. */
+  .chat-skin .chat-input input { padding-inline: 11px; }
+  .page-multilive .ml-chat .chat-input input { padding-inline: 8px; --chat-hint-size: var(--fs-footnote); }
+  .page-multilive .ml-chat .chat-input input::placeholder { font-size: var(--chat-hint-size); }
+  .chat-skin .chat-input .btn.primary { padding-inline: 10px; }
+  .chat-list { padding-inline: 8px; }
+}
+
+/* ══ 지난 채팅 읽기·사라지는 모션 (87차, 2026-12-16) ═══════════════════════════════════════════════
+   1) 나타날 때만 움직이고 사라질 때는 한 프레임에 없어지던 것(새 메시지 단추·서버 공지·이 사람만 보기 띠) — 짧게 흐려지며 빠진다.
+      상태는 그대로 [hidden] 이 바로 정하고(누르기·낭독·초점도 바로 빠진다) 모습만 남는다. 모르는 엔진은 예전처럼 바로 사라진다.
+   2) 올려 읽는 동안 보고 있는 곳의 시각, 내려간 뒤 '읽던 곳으로'(chat-readback.js). 목록 위에 떠 자리를 차지하지 않는다. */
+:is(.chat-jump, .chat-when, .chat-return, .chat-notice, .chat-solo)[hidden] {
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s ease, translate .15s var(--ease-in), display .15s allow-discrete;
+}
+.chat-jump[hidden] { translate: 0 6px; }
+/* 목록째 감출 때(그리드·탭 보기로 바꿈)는 단추도 함께 바로 사라진다 — 남아 흐려지면 다른 화면 위에 떠 보인다 */
+:is(.chat-list[hidden] + .chat-jump, .ml-chat:not([data-mc-view="off"]) > .chat-jump:not(.merged-jump)) { transition: none; }
+:is(.chat-when, .chat-return)[hidden] { translate: 0 -4px; }
+
+.chat-notice.expandable:not(.collapsed) .notice-body { animation: mo-fade var(--dur-2) ease backwards; }
+
+.chat-when-slot { position: relative; flex: none; height: 0; z-index: 5; }
+.chat-when, .chat-return {
+  position: absolute; top: 8px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 24px);
+  border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface-popover); color: var(--text-secondary);
+  box-shadow: var(--shadow-md); font-size: var(--fs-footnote); font-weight: 600; white-space: nowrap;
+}
+.chat-when { padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; pointer-events: none; }
+.chat-return { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; color: var(--text-primary); }
+.chat-return svg { width: 13px; height: 13px; flex: none; color: var(--primary-text); }
+.chat-return:hover { border-color: var(--text-tertiary); }
+.chat-return:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+:is(.chat-when, .chat-return)[hidden] { display: none; }
+.chat-when:not([hidden]) { animation: mo-fade var(--dur-2) ease backwards; }
+.chat-return:not([hidden]) { animation: mo-pop-down var(--dur-3) var(--ease-out) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.chat-jump, .chat-when, .chat-return, .chat-notice, .chat-solo)[hidden] { transition: none !important; }
+  :is(.chat-when, .chat-return, .chat-notice .notice-body) { animation: none !important; }
+}
+@media all { /* 모드 묶음(index.html syncModeCss) */
+:root[data-motion="reduced"] :is(.chat-jump, .chat-when, .chat-return, .chat-notice, .chat-solo)[hidden] { transition: none !important; }
+:root[data-motion="reduced"] :is(.chat-when, .chat-return, .chat-notice .notice-body) { animation: none !important; }
+}

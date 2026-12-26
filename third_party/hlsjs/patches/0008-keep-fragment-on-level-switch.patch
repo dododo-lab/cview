@@ -1,0 +1,115 @@
+diff --git a/src/config.ts b/src/config.ts
+index 0c98c9a..2915f99 100644
+--- a/src/config.ts
++++ b/src/config.ts
+@@ -288,6 +288,13 @@ export type StreamControllerConfig = {
+    * 사이에 끝나면 그 조각의 elementaryStreams 가 지워져 정상 파트가 "Found no media" → GAP 으로 버려졌다. 끄면(기본) 업스트림과 같다.
+    */
+   protectInFlightFragment?: boolean;
++  /**
++   * CView 수정(0008): 다른 레벨 재생목록이 도착해도(LEVEL_LOADED) 받던 조각을 끊지 않는 앞 버퍼 상한(초). 앞 버퍼가 이 값 이하이면
++   * 받던 다른 레벨 조각을 끝까지 받아 버퍼에 붙인다. 업스트림은 늘 끊어, 라이브 끝 근처 저지연 버퍼(2~3초)에서 화질 상한을
++   * loadLevel 로 바꾸면 받던 조각이 새 재생목록 도착 순간 취소되고(details "aborted") 같은 구간을 새 레벨로 다시 기다리는 동안
++   * 버퍼가 바닥났다. 0(기본)이면 업스트림과 같다.
++   */
++  levelSwitchKeepFragMaxBuffer?: number;
+   maxMaxBufferLength: number;
+   startFragPrefetch: boolean;
+   testBandwidth: boolean;
+@@ -502,6 +509,7 @@ export const hlsDefaultConfig: HlsConfig = {
+   maxFragLookUpTolerance: 0.25, // used by stream-controller
+   loadUnbufferedTailParts: false, // CView 수정(0005): used by base-stream-controller, stream-controller
+   protectInFlightFragment: false, // CView 수정(0007): used by base-stream-controller
++  levelSwitchKeepFragMaxBuffer: 0, // CView 수정(0008): used by stream-controller
+   maxBufferHole: 0.1, // used by stream-controller and gap-controller
+   detectStallWithCurrentTimeMs: 1250, // used by gap-controller
+   highBufferWatchdogPeriod: 2, // used by gap-controller
+diff --git a/src/controller/error-controller.ts b/src/controller/error-controller.ts
+index a25328c..67cdd6c 100644
+--- a/src/controller/error-controller.ts
++++ b/src/controller/error-controller.ts
+@@ -1,3 +1,4 @@
++// CView 수정(0008): 이미 다른 레벨로 옮긴 뒤 끝난 이전 레벨 조각의 오류는 지금 레벨을 대체 레벨로 삼는다(getLevelSwitchAction).
+ import { findFragmentByPTS } from './fragment-finders';
+ import { ErrorDetails, ErrorTypes } from '../errors';
+ import { Events } from '../events';
+@@ -375,6 +376,28 @@ export default class ErrorController
+       // Search for next level to retry
+       let nextLevel = -1;
+       const { levels, loadLevel, minAutoLevel, maxAutoLevel } = hls;
++      // CView 수정(0008): 레벨 전환 뒤에도 받던 조각을 끝까지 받게 하면(levelSwitchKeepFragMaxBuffer) 그 이전 레벨 조각의 오류가
++      // 이미 다른 레벨(loadLevel)로 옮긴 뒤에 난다. 아래 탐색은 loadLevel 을 후보에서 빼므로, 남은 후보가 상한·벌점에 모두 걸리면
++      // 대체 레벨이 없다며 치명 오류가 된다. 지금 레벨이 멀쩡하면 그 레벨이 곧 대체 레벨이다 — 고정(manual)도 풀지 않는다.
++      if (
++        hls.config.levelSwitchKeepFragMaxBuffer &&
++        data.frag?.type === PlaylistLevelType.MAIN &&
++        levelIndex !== loadLevel &&
++        levels[loadLevel] &&
++        (levels[loadLevel].loadError === 0 ||
++          isPenaltyExpired(levels[loadLevel], hls.config.errorPenaltyExpireMs))
++      ) {
++        this.warn(
++          `${errorDetails} on level ${levelIndex} after switching to level ${loadLevel}; staying on level ${loadLevel}`,
++        );
++        data.levelRetry = true;
++        this.playlistError = 0;
++        return {
++          action: NetworkErrorAction.SendAlternateToPenaltyBox,
++          flags: ErrorActionFlags.None,
++          nextAutoLevel: loadLevel,
++        };
++      }
+       if (!hls.autoLevelEnabled && !hls.config.preserveManualLevelOnError) {
+         hls.loadLevel = -1;
+       }
+diff --git a/src/controller/stream-controller.ts b/src/controller/stream-controller.ts
+index 43bd082..b5bbdbe 100644
+--- a/src/controller/stream-controller.ts
++++ b/src/controller/stream-controller.ts
+@@ -1,4 +1,5 @@
+ // CView 수정(0005): loadFragment 가 "다 받음"으로 잡힌 세그먼트의 받지 않은 파트를 받는다(hasUnbufferedTailPart).
++// CView 수정(0008): 앞 버퍼가 얇으면 레벨 전환 재생목록이 와도 받던 조각을 끊지 않는다(keepFragOnLevelSwitch).
+ import { liveSyncUnit } from '../utils/live-sync-reference'; // CView 수정(0001)
+ import BaseStreamController, { State } from './base-stream-controller';
+ import { findFragmentByPTS } from './fragment-finders';
+@@ -651,7 +652,11 @@ export default class StreamController
+       (this.state === State.FRAG_LOADING ||
+         this.state === State.FRAG_LOADING_WAITING_RETRY)
+     ) {
+-      if (fragCurrent.level !== data.level && fragCurrent.loader) {
++      if (
++        fragCurrent.level !== data.level &&
++        fragCurrent.loader &&
++        !this.keepFragOnLevelSwitch() // CView 수정(0008)
++      ) {
+         this.abortCurrentFrag();
+       }
+     }
+@@ -706,6 +711,27 @@ export default class StreamController
+     this.tick();
+   }
+ 
++  // CView 수정(0008): 앞 버퍼가 levelSwitchKeepFragMaxBuffer 이하로 얇으면 받던 다른 레벨 조각을 끊지 않는다 — 끊으면 같은 구간을
++  // 새 레벨로 처음부터 다시 받아야 해 그동안 버퍼가 바닥난다. 다시 받는 중(FRAG_LOADING_WAITING_RETRY)이면 업스트림처럼 끊는다.
++  private keepFragOnLevelSwitch(): boolean {
++    const maxBuffer = this.config.levelSwitchKeepFragMaxBuffer;
++    if (!maxBuffer || !(maxBuffer > 0) || this.state !== State.FRAG_LOADING) {
++      return false;
++    }
++    if (!this.media) {
++      return false;
++    }
++    const bufferInfo = this.getMainFwdBufferInfo();
++    if (!bufferInfo || bufferInfo.len > maxBuffer) {
++      return false;
++    }
++    const frag = this.fragCurrent;
++    this.log(
++      `Keep loading sn: ${frag?.sn} of level ${frag?.level} on level switch (forward buffer ${bufferInfo.len.toFixed(3)}s)`,
++    );
++    return true;
++  }
++
+   private synchronizeToLiveEdge(levelDetails: LevelDetails) {
+     const { config, media } = this;
+     if (!media) {

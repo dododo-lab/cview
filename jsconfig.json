@@ -1,0 +1,16 @@
+{
+  "//": "화면 JS 정적 검사(tsc --checkJs) 설정(app-ui 밖에 둔다 — app-ui 는 통째로 앱에 묶인다) — tools/check-docker/check-js-types.mjs 가 쓴다. 처음엔 느슨하게(strict 끔): 선언 안 된 이름·오타·없는 내보내기·겹친 키 같은 것만 검사를 막는다. 편집기(VS Code)도 이 설정을 읽는다.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "strict": false,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["app-ui/js/*.js"]
+}
