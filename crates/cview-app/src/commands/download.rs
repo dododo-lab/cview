@@ -156,14 +156,17 @@ impl Downloads {
         self.entries.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// 앱이 받은 파일이거나 받는 폴더 안인가 — 글자만 견준다(파일 시스템을 건드리지 않는다).
-    pub(crate) fn knows_path(&self, path: &std::path::Path) -> bool {
-        super::content::is_inside(path, &self.folder)
-            || self
-                .history
-                .entries()
-                .iter()
-                .any(|e| e.file_path.as_deref().map(std::path::Path::new) == Some(path))
+    /// 받는 폴더.
+    pub(crate) fn folder(&self) -> &std::path::Path {
+        &self.folder
+    }
+
+    /// 받은 기록에 있는 파일인가 — 글자만 견준다(파일 시스템을 건드리지 않는다).
+    pub(crate) fn has_record(&self, path: &std::path::Path) -> bool {
+        self.history
+            .entries()
+            .iter()
+            .any(|e| e.file_path.as_deref().map(std::path::Path::new) == Some(path))
     }
 }
 

@@ -23,6 +23,11 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
 /// 관리자 승인 창을 기다리는 시간까지.
 const ENABLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+/// [`Winget::enable`] 의 스크립트에 winget 경로를 넘기는 환경 변수. 스크립트 글자에 끼워 넣지 않는다 — PowerShell 은 ASCII 밖의
+/// 작은따옴표(‘ ’ ‚ ‛)도 문자열의 끝으로 보아, 그런 글자가 든 계정 폴더 이름이 명령을 벗어날 수 있었다.
+const WINGET_EXE_ENV: &str = "CVIEW_WINGET_EXE";
+const ENABLE_SCRIPT: &str = "$ErrorActionPreference='Stop'; Start-Process -FilePath $env:CVIEW_WINGET_EXE \
+     -ArgumentList 'settings','--enable','LocalManifestFiles' -Verb RunAs -WindowStyle Hidden -Wait";
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 pub struct Winget {
@@ -54,17 +59,14 @@ impl Winget {
         if self.ready() {
             return Ok(());
         }
-        let exe = self.exe.display().to_string().replace('\'', "''");
-        let script = format!(
-            "$ErrorActionPreference='Stop'; Start-Process -FilePath '{exe}' \
-             -ArgumentList 'settings','--enable','LocalManifestFiles' -Verb RunAs -WindowStyle Hidden -Wait"
-        );
         let powershell = std::env::var_os("SystemRoot")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
             .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
         let run = output_with_timeout(
-            command(&powershell).args(["-NoProfile", "-NonInteractive", "-Command", &script]),
+            command(&powershell)
+                .args(["-NoProfile", "-NonInteractive", "-Command", ENABLE_SCRIPT])
+                .env(WINGET_EXE_ENV, &self.exe),
             ENABLE_TIMEOUT,
         );
         if self.ready() {
@@ -134,6 +136,16 @@ fn command(exe: &Path) -> Command {
     let mut cmd = Command::new(exe);
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ENABLE_SCRIPT, WINGET_EXE_ENV};
+
+    #[test]
+    fn enable_script_takes_the_path_from_the_environment() {
+        assert!(ENABLE_SCRIPT.contains(&format!("-FilePath $env:{WINGET_EXE_ENV} ")));
+    }
 }
 
 /// 실제 winget 으로 끝까지 — 도구 찾기 · 로컬 manifest 설정 읽기·켜기 · 설치. 로그인된 시험용 Windows 데스크톱에서만 돌린다.

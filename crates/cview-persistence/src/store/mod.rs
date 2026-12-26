@@ -105,10 +105,19 @@ impl DataStore {
         let path = path.as_ref().to_path_buf();
         if let Some(dir) = path.parent()
             && !dir.as_os_str().is_empty()
+            && !dir.is_dir()
         {
             std::fs::create_dir_all(dir)?;
+            crate::json::restrict_to_owner(dir, true);
         }
-        Self::from_connection(Connection::open(&path)?, Some(path))
+        let conn = Connection::open(&path)?;
+        // 시청 기록·설정이 들어 있다 — 예전 판이 만든 파일도 좁힌다. 새 `-wal`·`-shm` 은 SQLite 가 본 파일의 권한을 따른다.
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.clone().into_os_string();
+            file.push(suffix);
+            crate::json::restrict_to_owner(Path::new(&file), false);
+        }
+        Self::from_connection(conn, Some(path))
     }
 
     /// 스토어 파일 경로(인메모리면 `None`).

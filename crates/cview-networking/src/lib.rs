@@ -47,4 +47,6 @@ pub use client_live::{
 };
 pub use endpoint::{ChzzkEndpoint, TopLivesSortType};
 pub use response::{ChzzkResponse, PagedContent};
-pub use transport::{HttpRequest, HttpResponse, HttpTransport, ReqwestTransport, TransportError};
+pub use transport::{
+    HttpRequest, HttpResponse, HttpTransport, RequestRoute, ReqwestTransport, TransportError,
+};

@@ -287,6 +287,9 @@ function switchTarget(channelId) {
   if (H.sending) return;
   disarm();
   H.seq += 1;
+  // 떠나는 사람 화면에서 시작한 영상 조회는 버린다 — 늦게 끝나면 새 사람 화면의 시작 시각 칸을 덮어썼다.
+  clearTimeout(H.lookupTimer);
+  H.lookupSeq += 1;
   // [79차] 결과 모름 잠금은 받는 사람·탭마다 남는다(support-hub-state uncertain) — 여기서 풀지 않는다.
   H.prohibited = null;
   // 떠나는 사람의 초안을 남기고, 전에 쓰던 사람이면 그 초안을 되살린다. 처음 가는 사람은 치즈 금액·미션 방식만 이어 받는다.

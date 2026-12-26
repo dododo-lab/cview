@@ -95,10 +95,10 @@ pub(super) async fn download(
                 progress(received, total);
             }
         }
-        out.flush()
-            .await
-            .and(out.sync_all().await)
-            .map_err(|e| err(format!("설치 파일을 저장하지 못했습니다: {e}")))?;
+        // 차례로 — 쓰기가 실패했으면 동기화하지 않고 그 까닭을 알린다.
+        let save_failed = |e: std::io::Error| err(format!("설치 파일을 저장하지 못했습니다: {e}"));
+        out.flush().await.map_err(save_failed)?;
+        out.sync_all().await.map_err(save_failed)?;
         progress(received, total);
         if received != total {
             return Err(err("설치 파일을 끝까지 받지 못했습니다"));

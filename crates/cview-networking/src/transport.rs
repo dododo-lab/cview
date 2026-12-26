@@ -6,7 +6,8 @@
 //! TODO(cert-pinning): `Sources/CViewNetworking/CertificatePinningDelegate.swift` 의 SPKI 핀닝은
 //! 아직 포팅하지 않았다. rustls 의 사용자 정의 `ServerCertVerifier` 로 옮겨야 한다.
 
-use std::sync::{Arc, RwLock};
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -32,6 +33,49 @@ pub struct HttpRequest {
     pub max_body: Option<usize>,
     /// 요청 게이트에서 서는 줄. 전송 자체에는 쓰지 않는다.
     pub lane: RequestLane,
+    /// 어떤 연결로 보낼지 — 제3자가 정한 광고 주소는 연결할 IP 까지 확인한다.
+    pub route: RequestRoute,
+}
+
+/// 요청을 보낼 연결의 종류.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RequestRoute {
+    /// 앱이 정한 주소(치지직·네이버 API 등).
+    #[default]
+    Default,
+    /// 광고 문서(VAST) — https 공용 주소만, 리다이렉트도 https 로만 [`MAX_AD_DOCUMENT_REDIRECTS`]회까지.
+    AdDocument,
+    /// 광고 추적 — http(s) 공용 주소만.
+    AdTracking,
+}
+
+impl RequestRoute {
+    /// 이 연결로 `url` 에 가도 되는가(첫 요청과 리다이렉트 대상 모두). 이름이 풀린 IP 는 [`PublicOnlyResolver`] 가 본다.
+    /// 순수 함수.
+    fn allows(self, url: &Url) -> bool {
+        match self {
+            RequestRoute::Default => true,
+            RequestRoute::AdDocument => url.scheme() == "https" && redirect_allowed(url),
+            RequestRoute::AdTracking => redirect_allowed(url),
+        }
+    }
+
+    /// 리다이렉트로 `url` 에 가도 되는가. 앱이 정한 주소에서 시작한 요청은 로그인 쿠키를 실을 수 있어, https 로만 네이버 쪽
+    /// 호스트([`TRUSTED_REDIRECT_DOMAINS`])로만 따라간다 — http 로 내려가거나 사설망으로 풀리는 이름으로 가지 않는다. 순수 함수.
+    fn allows_redirect(self, url: &Url) -> bool {
+        redirect_allowed(url)
+            && match self {
+                RequestRoute::Default => url.scheme() == "https" && is_trusted_host(url),
+                RequestRoute::AdDocument | RequestRoute::AdTracking => self.allows(url),
+            }
+    }
+
+    fn max_redirects(self) -> usize {
+        match self {
+            RequestRoute::AdDocument => MAX_AD_DOCUMENT_REDIRECTS,
+            RequestRoute::Default | RequestRoute::AdTracking => MAX_REDIRECTS,
+        }
+    }
 }
 
 /// 헤더는 이름만, 주소는 질의 없이 — 쿠키·인증 토큰·서명이 진단 글에 남지 않게.
@@ -61,6 +105,7 @@ impl HttpRequest {
             timeout: None,
             max_body: None,
             lane: RequestLane::Foreground,
+            route: RequestRoute::Default,
         }
     }
 
@@ -168,10 +213,68 @@ pub struct ReqwestTransport {
     /// 풀을 비울 때 새 클라이언트를 만드는 함수. [`ReqwestTransport::with_client`] 로 받은 클라이언트는 설정을 몰라
     /// 다시 만들지 않는다(`None`).
     rebuild: Option<fn() -> Result<reqwest::Client, reqwest::Error>>,
+    /// 광고 전용 클라이언트 — 광고를 처음 부를 때 만든다. 주입받은 클라이언트를 쓰는 전송도 광고는 늘 이것으로 보낸다.
+    ads: Arc<Mutex<AdClients>>,
+}
+
+/// 광고 전용 클라이언트([`RequestRoute`] 마다 하나 — 리다이렉트 규칙은 클라이언트에 붙는다).
+#[derive(Debug, Default)]
+struct AdClients {
+    document: Option<reqwest::Client>,
+    tracking: Option<reqwest::Client>,
+}
+
+/// 광고 전용 DNS 리졸버 — 풀린 주소가 모두 공용 IP 일 때만 연결하게 한다. 연결은 여기서 돌려준 주소로만 하므로,
+/// 검사와 연결 사이에 답이 바뀌는 DNS 리바인딩도 통하지 않는다.
+#[derive(Debug)]
+struct PublicOnlyResolver;
+
+impl reqwest::dns::Resolve for PublicOnlyResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(async move {
+            // 포트 0 — reqwest 가 주소의 포트로 바꿔 넣는다.
+            let found = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
+            let addrs = public_addrs_only(found).inspect_err(|_| {
+                tracing::warn!(
+                    host = name.as_str(),
+                    "광고 주소가 공용 IP 로 풀리지 않아 막음"
+                )
+            })?;
+            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+/// 풀린 주소가 하나 이상이고 모두 공용 IP 일 때만 그대로 돌려준다 — 하나라도 사설·로컬이면 전부 버린다. 순수 함수.
+fn public_addrs_only(addrs: Vec<SocketAddr>) -> std::io::Result<Vec<SocketAddr>> {
+    if !addrs.is_empty()
+        && addrs
+            .iter()
+            .all(|a| crate::client_ads::is_public_ip(a.ip()))
+    {
+        Ok(addrs)
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "공용 인터넷 주소가 아닙니다",
+        ))
+    }
+}
+
+/// 광고 전용 클라이언트. 환경 변수의 프록시를 쓰지 않는다 — 프록시가 이름을 풀면 여기서 IP 를 확인할 수 없다.
+fn build_ad_client(route: RequestRoute) -> Result<reqwest::Client, reqwest::Error> {
+    client_builder(route)
+        .dns_resolver(Arc::new(PublicOnlyResolver))
+        .no_proxy()
+        .build()
 }
 
 /// 기본 전송의 reqwest 클라이언트.
 fn build_default_client() -> Result<reqwest::Client, reqwest::Error> {
+    client_builder(RequestRoute::Default).build()
+}
+
+fn client_builder(route: RequestRoute) -> reqwest::ClientBuilder {
     use reqwest::header::{
         ACCEPT, ACCEPT_LANGUAGE, HeaderMap, HeaderValue, ORIGIN, REFERER, USER_AGENT,
     };
@@ -192,17 +295,36 @@ fn build_default_client() -> Result<reqwest::Client, reqwest::Error> {
         // 네트워크가 바뀐 뒤 반쯤 열린 낡은 연결을 오래 붙들지 않게 — 유휴 30초면 버리고, 살아 있는 연결도 15초마다 확인한다.
         .pool_idle_timeout(Duration::from_secs(POOL_IDLE_TIMEOUT_SECS))
         .tcp_keepalive(Duration::from_secs(TCP_KEEPALIVE_SECS))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= MAX_REDIRECTS {
-                attempt.error("리다이렉트가 너무 많습니다")
-            } else if redirect_allowed(attempt.url()) {
-                attempt.follow()
-            } else {
-                tracing::warn!("공개 주소가 아닌 곳으로 가는 리다이렉트를 따르지 않음");
-                attempt.stop()
-            }
-        }))
-        .build()
+        .redirect(reqwest::redirect::Policy::custom(
+            move |attempt| match redirect_step(route, attempt.previous().len(), attempt.url()) {
+                RedirectStep::TooMany => attempt.error("리다이렉트가 너무 많습니다"),
+                RedirectStep::Follow => attempt.follow(),
+                RedirectStep::Stop => {
+                    tracing::warn!("허용하지 않는 곳으로 가는 리다이렉트를 따르지 않음");
+                    attempt.stop()
+                }
+            },
+        ))
+}
+
+/// 리다이렉트 하나를 어떻게 할지.
+#[derive(Debug, PartialEq, Eq)]
+enum RedirectStep {
+    Follow,
+    Stop,
+    TooMany,
+}
+
+/// `nth` 번째(1부터) 리다이렉트로 `url` 에 갈지. reqwest 의 `previous()` 는 첫 주소를 포함해 그 길이가 곧 몇 번째인지다.
+/// 순수 함수.
+fn redirect_step(route: RequestRoute, nth: usize, url: &Url) -> RedirectStep {
+    if nth > route.max_redirects() {
+        RedirectStep::TooMany
+    } else if route.allows_redirect(url) {
+        RedirectStep::Follow
+    } else {
+        RedirectStep::Stop
+    }
 }
 
 /// 유휴 연결을 풀에 남겨 둘 시간(초).
@@ -215,6 +337,7 @@ impl ReqwestTransport {
         Ok(Self {
             client: Arc::new(RwLock::new(build_default_client()?)),
             rebuild: Some(build_default_client),
+            ads: Arc::default(),
         })
     }
 
@@ -222,7 +345,26 @@ impl ReqwestTransport {
         Self {
             client: Arc::new(RwLock::new(client)),
             rebuild: None,
+            ads: Arc::default(),
         }
+    }
+
+    /// `route` 로 보낼 클라이언트. 광고 전용 클라이언트를 만들지 못하면 보통 클라이언트로 대신하지 않고 실패한다.
+    fn client_for(&self, route: RequestRoute) -> Result<reqwest::Client, TransportError> {
+        if route == RequestRoute::Default {
+            return Ok(self.current());
+        }
+        let mut ads = self.ads.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = if route == RequestRoute::AdDocument {
+            &mut ads.document
+        } else {
+            &mut ads.tracking
+        };
+        if let Some(client) = slot {
+            return Ok(client.clone());
+        }
+        let client = build_ad_client(route).map_err(map_reqwest_error)?;
+        Ok(slot.insert(client).clone())
     }
 
     /// 지금 쓰는 클라이언트(복제는 싸다 — 내부가 `Arc`).
@@ -234,8 +376,22 @@ impl ReqwestTransport {
     }
 }
 
+/// 보통 요청이 리다이렉트로 갈 수 있는 도메인(하위 도메인 포함).
+const TRUSTED_REDIRECT_DOMAINS: [&str; 3] = ["naver.com", "pstatic.net", "navercdn.com"];
+
+fn is_trusted_host(url: &Url) -> bool {
+    url.host_str().is_some_and(|host| {
+        TRUSTED_REDIRECT_DOMAINS.iter().any(|domain| {
+            host.strip_suffix(domain)
+                .is_some_and(|head| head.is_empty() || head.ends_with('.'))
+        })
+    })
+}
+
 /// 리다이렉트 최대 횟수(reqwest 기본값과 같다).
 const MAX_REDIRECTS: usize = 10;
+/// 광고 문서(VAST)의 리다이렉트 최대 횟수.
+const MAX_AD_DOCUMENT_REDIRECTS: usize = 3;
 
 /// 따라가도 되는 리다이렉트 대상 — http(s) 이고 루프백·사설·링크 로컬 주소가 아닌 곳. 광고 서버처럼 외부가 정한
 /// 주소를 받을 때 공개 서버가 내부망(공유기 관리 화면·로컬 프록시 등)으로 돌려보내지 못하게. 순수 함수.
@@ -307,8 +463,13 @@ fn too_large(max: usize) -> TransportError {
 #[async_trait]
 impl HttpTransport for ReqwestTransport {
     async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+        if !request.route.allows(&request.url) {
+            return Err(TransportError::Other(
+                "허용하지 않는 광고 주소입니다".into(),
+            ));
+        }
         let mut builder = self
-            .current()
+            .client_for(request.route)?
             .request(to_reqwest_method(request.method), request.url);
         for (name, value) in &request.headers {
             builder = builder.header(name.as_str(), value.as_str());
@@ -364,6 +525,8 @@ impl HttpTransport for ReqwestTransport {
             Ok(fresh) => {
                 // 옛 클라이언트는 진행 중 요청이 끝나면(마지막 복제가 drop 되면) 풀과 함께 사라진다.
                 *self.client.write().unwrap_or_else(|e| e.into_inner()) = fresh;
+                // 광고 클라이언트는 다음 광고 때 새로 만든다.
+                *self.ads.lock().unwrap_or_else(|e| e.into_inner()) = AdClients::default();
                 true
             }
             Err(e) => {
@@ -553,6 +716,132 @@ mod tests {
         assert!(!ok("http://[::1]/"));
         assert!(!ok("http://localhost/"));
         assert!(!ok("file:///etc/passwd"));
+    }
+
+    #[test]
+    fn ad_document_redirects_stay_on_https_and_stop_after_three() {
+        let step = |route, nth, url: &str| redirect_step(route, nth, &Url::parse(url).unwrap());
+        let https = "https://ad.example.com/vast";
+        let http = "http://ad.example.com/vast";
+        for nth in 1..=3 {
+            assert_eq!(
+                step(RequestRoute::AdDocument, nth, https),
+                RedirectStep::Follow
+            );
+        }
+        assert_eq!(
+            step(RequestRoute::AdDocument, 4, https),
+            RedirectStep::TooMany
+        );
+        // https 에서 http 로 내려가지 않는다.
+        assert_eq!(step(RequestRoute::AdDocument, 1, http), RedirectStep::Stop);
+        assert_eq!(
+            step(RequestRoute::AdTracking, 1, http),
+            RedirectStep::Follow
+        );
+        for route in [
+            RequestRoute::Default,
+            RequestRoute::AdDocument,
+            RequestRoute::AdTracking,
+        ] {
+            assert_eq!(step(route, 1, "https://192.168.0.1/"), RedirectStep::Stop);
+            assert_eq!(step(route, 11, https), RedirectStep::TooMany);
+        }
+    }
+
+    /// 보통 요청은 https 네이버 쪽으로만 따라간다.
+    #[test]
+    fn default_redirects_stay_on_trusted_https_hosts() {
+        let step = |url: &str| redirect_step(RequestRoute::Default, 1, &Url::parse(url).unwrap());
+        for url in [
+            "https://api.chzzk.naver.com/x",
+            "https://naver.com/",
+            "https://ssl.pstatic.net/a",
+            "https://a.navercdn.com/a",
+        ] {
+            assert_eq!(step(url), RedirectStep::Follow, "{url}");
+        }
+        for url in [
+            "http://api.chzzk.naver.com/x",
+            "https://evil.example/",
+            "https://evilnaver.com/",
+            "https://naver.com.evil.example/",
+            "https://127.0.0.1/",
+            "https://localhost/",
+        ] {
+            assert_eq!(step(url), RedirectStep::Stop, "{url}");
+        }
+    }
+
+    #[test]
+    fn one_private_address_rejects_the_whole_answer() {
+        let addrs = |ips: &[&str]| -> Vec<SocketAddr> {
+            ips.iter()
+                .map(|ip| SocketAddr::new(ip.parse().unwrap(), 0))
+                .collect()
+        };
+        let public = addrs(&["8.8.8.8", "2606:4700:4700::1111"]);
+        assert_eq!(public_addrs_only(public.clone()).unwrap(), public);
+        assert!(public_addrs_only(addrs(&[])).is_err());
+        for bad in ["127.0.0.1", "192.168.0.1", "100.64.1.1", "fd00::1", "::1"] {
+            assert!(public_addrs_only(addrs(&[bad])).is_err(), "{bad}");
+            assert!(
+                public_addrs_only(addrs(&["8.8.8.8", bad])).is_err(),
+                "공용 주소와 섞인 {bad}"
+            );
+        }
+    }
+
+    /// 광고 클라이언트는 이름이 루프백으로 풀리면 소켓을 열지 않는다. 같은 주소를 보통 클라이언트는 받는다.
+    #[tokio::test]
+    async fn ad_client_refuses_names_that_resolve_to_loopback() {
+        let port = body_server().await;
+        let url = format!("http://localhost:{port}/small");
+        let plain = reqwest::Client::builder().no_proxy().build().unwrap();
+        assert_eq!(plain.get(&url).send().await.unwrap().status(), 200);
+        for route in [RequestRoute::AdDocument, RequestRoute::AdTracking] {
+            let err = build_ad_client(route)
+                .unwrap()
+                .get(&url)
+                .send()
+                .await
+                .unwrap_err();
+            let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(&err);
+            let mut text = String::new();
+            while let Some(e) = cause {
+                text.push_str(&format!("{e}\n"));
+                cause = e.source();
+            }
+            assert!(text.contains("공용 인터넷 주소가 아닙니다"), "{text}");
+        }
+    }
+
+    /// 주입받은 클라이언트를 쓰는 전송도 광고 경로에서는 로컬 주소로 보내지 않는다.
+    #[tokio::test]
+    async fn ad_routes_refuse_local_urls_before_sending() {
+        let port = body_server().await;
+        let t = ReqwestTransport::with_client(reqwest::Client::new());
+        for (route, url) in [
+            (
+                RequestRoute::AdDocument,
+                format!("https://127.0.0.1:{port}/small"),
+            ),
+            (
+                RequestRoute::AdDocument,
+                "http://ad.example.com/vast".to_string(),
+            ),
+            (
+                RequestRoute::AdTracking,
+                format!("http://127.0.0.1:{port}/small"),
+            ),
+        ] {
+            let mut req = HttpRequest::new(HttpMethod::Get, Url::parse(&url).unwrap());
+            req.route = route;
+            assert!(
+                matches!(t.send(req).await, Err(TransportError::Other(_))),
+                "{url}"
+            );
+        }
     }
 
     use super::*;

@@ -137,9 +137,11 @@ fn subscription_models_tolerate_missing_fields() {
 }
 
 #[test]
-fn path_segment_strips_separators() {
-    assert_eq!(path_segment("ab/../c?d=1"), "abcd1");
-    assert_eq!(path_segment("f00d-1_2"), "f00d-1_2");
+fn payment_url_rejects_embedded_credentials_and_other_ports() {
+    assert!(checked_payment_url("https://pay.naver.com:443/x").is_ok());
+    assert!(checked_payment_url("https://pay.naver.com:8443/x").is_err());
+    assert!(checked_payment_url("https://user@pay.naver.com/x").is_err());
+    assert!(checked_payment_url("https://user:pw@pay.naver.com/x").is_err());
 }
 
 fn video() -> VideoDonation {

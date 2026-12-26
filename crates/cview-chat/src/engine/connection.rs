@@ -10,6 +10,13 @@ use crate::constants::secs;
 use crate::error::{ChatError, ChatResult};
 use crate::websocket::{WebSocketConfiguration, WebSocketService};
 
+/// 로그인 쿠키를 실어도 되는 채팅 서버인가 — 암호화된(`wss`) 네이버 호스트만. 순수 함수.
+fn cookies_allowed(server_url: &str) -> bool {
+    url::Url::parse(server_url).is_ok_and(|url| {
+        url.scheme() == "wss" && url.host_str().is_some_and(naver_cookie_domain_matches)
+    })
+}
+
 impl EngineInner {
     /// 매 연결 시도 직전 토큰 갱신. 첫 시도는 건너뛰고, 실패해도 이전 토큰으로 계속한다.
     ///
@@ -61,6 +68,10 @@ impl EngineInner {
     }
 
     fn cookie_headers(&self) -> Vec<(String, String)> {
+        if !cookies_allowed(&self.config.server_url) {
+            tracing::warn!("네이버 wss 서버가 아니라 로그인 쿠키를 싣지 않습니다");
+            return Vec::new();
+        }
         let Some(provider) = &self.config.cookie_provider else {
             return Vec::new();
         };
@@ -262,5 +273,25 @@ impl EngineInner {
             return Err(ChatError::Cancelled);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cookies_allowed;
+
+    #[test]
+    fn login_cookies_only_go_to_naver_over_tls() {
+        assert!(cookies_allowed("wss://kr-ss1.chat.naver.com/chat"));
+        for url in [
+            "ws://kr-ss1.chat.naver.com/chat",
+            "wss://custom.server.com/chat",
+            "wss://evilnaver.com/chat",
+            "wss://naver.com.evil.example/chat",
+            "wss://kr-ss1.chat.naver.com@evil.example/chat",
+            "",
+        ] {
+            assert!(!cookies_allowed(url), "{url}");
+        }
     }
 }

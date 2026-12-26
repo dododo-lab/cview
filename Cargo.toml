@@ -15,7 +15,7 @@ members = [
 edition = "2024"
 # 저장소 rust-toolchain.toml 의 판과 같게 둔다(그 파일이 빌드·검사·릴리스의 기준).
 rust-version = "1.100"
-version = "1.0.0"
+version = "1.0.1"
 license = "GPL-3.0-only"
 publish = false
 

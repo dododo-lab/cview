@@ -96,12 +96,18 @@ pub(crate) async fn accept_loop(
                             requests.fetch_add(1, Ordering::Relaxed) + 1,
                             req.uri(),
                         );
+                        // 사전 요청은 `*` 그대로 둔다 — 다른 출처의 사전 요청은 이미 403 이다.
+                        let preflight = req.method() == Method::OPTIONS;
+                        let origin = req.headers().get(http::header::ORIGIN).cloned();
                         async move {
                             let mut response = match weak.upgrade() {
                                 Some(inner) => LocalStreamProxy { inner }.handle(req).await,
                                 None => error_response(503, "Service Unavailable", false),
                             };
                             stamp_request_tag(response.headers_mut(), &tag);
+                            if !preflight || response.status() == StatusCode::FORBIDDEN {
+                                restrict_cors(response.headers_mut(), origin.as_ref());
+                            }
                             Ok::<_, Infallible>(response)
                         }
                     });
@@ -400,6 +406,18 @@ pub fn host_allowed(host: Option<&str>) -> bool {
         && matches!(name, "127.0.0.1" | "localhost" | "[::1]")
 }
 
+/// 응답의 `Access-Control-Allow-Origin` 을 요청 출처에 맞춘다 — 앱 출처면 `*` 대신 그 출처, 다른 출처면 머리를 지워
+/// 거절 응답조차 읽지 못하게 한다. 출처 머리가 없는 요청은 그대로 둔다(CORS 검사를 하지 않는 요청이다).
+fn restrict_cors(headers: &mut HeaderMap, origin: Option<&HeaderValue>) {
+    let Some(origin) = origin else { return };
+    if origin.to_str().is_ok_and(|o| origin_allowed(Some(o))) {
+        headers.insert(http::header::ACCESS_CONTROL_ALLOW_ORIGIN, origin.clone());
+    } else {
+        headers.remove(http::header::ACCESS_CONTROL_ALLOW_ORIGIN);
+    }
+    headers.append(http::header::VARY, HeaderValue::from_static("Origin"));
+}
+
 impl LocalStreamProxy {
     /// 요청 하나 처리.
     pub(crate) async fn handle(&self, req: Request<Incoming>) -> Response<Body> {
@@ -655,7 +673,8 @@ impl LocalStreamProxy {
             return Attempt::done(error_response(502, "Bad Gateway", true));
         }
         let length: i64 = if identity {
-            resp.content_length().map_or(-1, |l| l as i64)
+            resp.content_length()
+                .map_or(-1, |l| i64::try_from(l).unwrap_or(-1))
         } else {
             -1
         };
@@ -796,7 +815,7 @@ impl LocalStreamProxy {
         let gzipped = encoding.is_some_and(|e| e.eq_ignore_ascii_case("gzip"));
         // gzip 밖의 압축은 풀 수 없다(요청도 gzip 만 한다).
         let encoded = encoding.is_some() && !gzipped;
-        let mut failure = resp.content_length().is_some_and(|l| l as usize > max) || encoded;
+        let mut failure = resp.content_length().is_some_and(|l| l > max as u64) || encoded;
         let mut data = Vec::new();
         let mut error = None;
         while !failure {
@@ -1072,7 +1091,29 @@ impl Drop for MediaStream {
 
 #[cfg(test)]
 mod origin_tests {
-    use super::{host_allowed, origin_allowed};
+    use super::{host_allowed, origin_allowed, restrict_cors};
+    use http::{HeaderMap, HeaderValue};
+
+    #[test]
+    fn cors_header_names_only_the_app_origin() {
+        let allowed = |origin: Option<&str>| {
+            let mut headers = HeaderMap::new();
+            headers.insert("access-control-allow-origin", HeaderValue::from_static("*"));
+            let origin = origin.map(|o| HeaderValue::from_str(o).unwrap());
+            restrict_cors(&mut headers, origin.as_ref());
+            assert_eq!(headers.contains_key("vary"), origin.is_some());
+            headers
+                .get("access-control-allow-origin")
+                .map(|v| v.to_str().unwrap().to_string())
+        };
+        assert_eq!(allowed(None).as_deref(), Some("*"));
+        for app in ["tauri://localhost", "http://tauri.localhost"] {
+            assert_eq!(allowed(Some(app)).as_deref(), Some(app));
+        }
+        for other in ["https://evil.example", "null", "http://localhost:3000"] {
+            assert_eq!(allowed(Some(other)), None, "{other}");
+        }
+    }
 
     #[test]
     fn only_loopback_host_names() {

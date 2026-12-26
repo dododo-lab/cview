@@ -10,10 +10,11 @@ use url::Url;
 use super::{
     ChatDonation, ChatDonationSetting, CheeseBalance, CommerceError, DonationVideoInfo,
     MissionDonation, MissionDonationSetting, MissionPage, MissionParticipation, PaidTermsAgreement,
-    SubscriptionStatus, SubscriptionTiers, VideoDonation, VideoDonationSetting, path_segment,
-    rejection_message,
+    SubscriptionStatus, SubscriptionTiers, VideoDonation, VideoDonationSetting, rejection_message,
 };
-use crate::client::{AuthContext, ChzzkApiClient, build_url, transport_to_api_error};
+use crate::client::{
+    AuthContext, ChzzkApiClient, MAX_API_BODY, build_url, path_segment, transport_to_api_error,
+};
 use crate::headers;
 
 /// 웹과 같은 유료 요청 시간 상한(`ps = 35e3`).
@@ -29,15 +30,27 @@ pub fn checked_payment_url(raw: &str) -> Result<Url, CommerceError> {
     let url = Url::parse(raw.trim()).map_err(|_| invalid())?;
     let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
     let naver = host == "naver.com" || host.ends_with(".naver.com");
-    if url.scheme() != "https" || !naver {
+    // 주소에 섞은 계정(`user:pw@`)이나 다른 포트로 결제 화면인 척하는 주소도 열지 않는다(443 은 파서가 지운다).
+    let plain = url.username().is_empty() && url.password().is_none() && url.port().is_none();
+    if url.scheme() != "https" || !naver || !plain {
         return Err(invalid());
     }
     Ok(url)
 }
 
-/// 선물을 시작한 로그인 — 받는 사람 확인부터 결제 시작까지 같은 계정으로만 보낸다.
+/// 후원·선물을 시작한 로그인 — 금액·대상 확인부터 돈이 나가는 요청까지 같은 계정으로만 보낸다.
 #[derive(Debug, Clone, Copy)]
-pub struct GiftAccount(AuthContext);
+pub struct CommerceAccount(AuthContext);
+
+/// 후원 도중 로그인이 바뀐 것을 알린다 — 응답을 받은 뒤 바뀌었으면 이미 나갔을 수 있어, 다시 보내기 전에 내역을 보게 한다. 순수 함수.
+fn donation_stopped(e: CommerceError) -> CommerceError {
+    match e {
+        CommerceError::Api(ApiError::Cancelled) => CommerceError::Notice(
+            "로그인이 바뀌어 후원을 멈췄습니다. 치지직에서 후원 내역을 확인한 뒤 다시 시도해 주세요.",
+        ),
+        e => e,
+    }
+}
 
 /// 로그인이 바뀌어 멈춘 것은 그 까닭으로 알린다. 순수 함수.
 fn gift_stopped(e: CommerceError) -> CommerceError {
@@ -105,9 +118,13 @@ impl ChzzkApiClient {
         Ok(setting.unwrap_or_default())
     }
 
-    /// 채팅 치즈 후원을 보낸다. 다시 보내지 않는다(두 번 결제되지 않게).
-    pub async fn donate_chat(&self, donation: &ChatDonation) -> Result<(), CommerceError> {
-        self.commerce_post("/commercial/v1/donate", donation.body())
+    /// 채팅 치즈 후원을 보낸다. 다시 보내지 않는다(두 번 결제되지 않게). `account` 뒤로 로그인이 바뀌었으면 보내지 않는다.
+    pub async fn donate_chat(
+        &self,
+        account: CommerceAccount,
+        donation: &ChatDonation,
+    ) -> Result<(), CommerceError> {
+        self.commerce_post(account, "/commercial/v1/donate", donation.body())
             .await
     }
 
@@ -175,16 +192,16 @@ impl ChzzkApiClient {
         .await
     }
 
-    /// 지금 로그인 — [`Self::gift_payment_url`] 에 넘긴다.
-    pub async fn gift_account(&self) -> GiftAccount {
-        GiftAccount(self.auth_context().await)
+    /// 지금 로그인 — 후원([`Self::donate_chat`] 등)·선물([`Self::gift_payment_url`])에 넘긴다. 가격·설정을 읽기 전에 잡는다.
+    pub async fn commerce_account(&self) -> CommerceAccount {
+        CommerceAccount(self.auth_context().await)
     }
 
     /// 받는 사람을 확인하고 선물 결제를 시작해 결제 창 주소를 받는다. 다시 보내지 않는다.
     /// `account` 를 받은 뒤 로그인이 바뀌었으면 보내지 않는다.
     pub async fn gift_payment_url(
         &self,
-        account: GiftAccount,
+        account: CommerceAccount,
         order: &super::GiftOrder,
         live_id: Option<i64>,
     ) -> Result<Url, CommerceError> {
@@ -293,16 +310,20 @@ impl ChzzkApiClient {
             "/service/v2/donation/videos",
             vec![
                 QueryItem::new("videoURL", video_url.trim().to_string()),
-                QueryItem::new("channelId", path_segment(channel_id)),
+                QueryItem::new("channelId", channel_id),
             ],
             None,
         )
         .await
     }
 
-    /// 영상 후원을 보낸다. 다시 보내지 않는다(두 번 결제되지 않게).
-    pub async fn donate_video(&self, donation: &VideoDonation) -> Result<(), CommerceError> {
-        self.commerce_post("/commercial/v1/donate", donation.body())
+    /// 영상 후원을 보낸다. 다시 보내지 않는다(두 번 결제되지 않게). `account` 뒤로 로그인이 바뀌었으면 보내지 않는다.
+    pub async fn donate_video(
+        &self,
+        account: CommerceAccount,
+        donation: &VideoDonation,
+    ) -> Result<(), CommerceError> {
+        self.commerce_post(account, "/commercial/v1/donate", donation.body())
             .await
     }
 
@@ -343,23 +364,41 @@ impl ChzzkApiClient {
         .await
     }
 
-    /// 미션을 제안한다(상금은 수락 전까지 보류). 다시 보내지 않는다.
-    pub async fn donate_mission(&self, mission: &MissionDonation) -> Result<(), CommerceError> {
-        self.commerce_post("/commercial/v1/mission-donate", mission.body())
+    /// 미션을 제안한다(상금은 수락 전까지 보류). 다시 보내지 않는다. `account` 뒤로 로그인이 바뀌었으면 보내지 않는다.
+    pub async fn donate_mission(
+        &self,
+        account: CommerceAccount,
+        mission: &MissionDonation,
+    ) -> Result<(), CommerceError> {
+        self.commerce_post(account, "/commercial/v1/mission-donate", mission.body())
             .await
     }
 
-    /// 진행 중 미션에 상금을 더한다. 다시 보내지 않는다.
-    pub async fn join_mission(&self, join: &MissionParticipation) -> Result<(), CommerceError> {
-        self.commerce_post("/commercial/v1/mission-participation-donate", join.body())
-            .await
+    /// 진행 중 미션에 상금을 더한다. 다시 보내지 않는다. `account` 뒤로 로그인이 바뀌었으면 보내지 않는다.
+    pub async fn join_mission(
+        &self,
+        account: CommerceAccount,
+        join: &MissionParticipation,
+    ) -> Result<(), CommerceError> {
+        self.commerce_post(
+            account,
+            "/commercial/v1/mission-participation-donate",
+            join.body(),
+        )
+        .await
     }
 
-    /// 돈이 나가는 `POST` 한 번 — 응답 내용은 쓰지 않는다. 다시 보내지 않는다(두 번 결제되지 않게).
-    async fn commerce_post(&self, path: &str, body: Value) -> Result<(), CommerceError> {
+    /// 돈이 나가는 `POST` 한 번 — 응답 내용은 쓰지 않는다. 다시 보내지 않는다(두 번 결제되지 않게). `account` 의 로그인일 때만.
+    async fn commerce_post(
+        &self,
+        account: CommerceAccount,
+        path: &str,
+        body: Value,
+    ) -> Result<(), CommerceError> {
         let _: Value = self
-            .commerce_call(HttpMethod::Post, path, vec![], Some(body))
-            .await?;
+            .commerce_call_as(account.0, HttpMethod::Post, path, vec![], Some(body))
+            .await
+            .map_err(donation_stopped)?;
         Ok(())
     }
 
@@ -406,6 +445,7 @@ impl ChzzkApiClient {
             request.body = Some(body.to_string().into_bytes());
         }
         request.timeout = Some(COMMERCE_TIMEOUT);
+        request.max_body = Some(MAX_API_BODY);
 
         let response = self
             .send(request, Some(context))

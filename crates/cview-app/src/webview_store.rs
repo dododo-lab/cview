@@ -11,23 +11,20 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 use crate::MAIN_WINDOW;
 
-/// 웹뷰 쿠키 → 저장 쿠키. 도메인이 없으면(host-only) `fallback_host` 를 쓴다. 만료는 세션으로 둔다.
+/// 웹뷰 쿠키 → 저장 쿠키. 만료는 세션으로 둔다.
+///
+/// 도메인이 없으면(host-only) 빈 도메인으로 둔다 — 어느 사이트의 쿠키인지 알 수 없으므로 네이버 쿠키로 보지 않는다. 예전엔
+/// `.naver.com` 으로 채워, 같은 저장소를 쓰는 결제·로그인 창에서 들른 다른 사이트가 `Domain` 없이 심은 `NID_AUT`/`NID_SES` 가
+/// 네이버 로그인 쿠키로 저장될 수 있었다. (웹뷰는 host-only 쿠키에도 그 호스트를 도메인으로 알려 주므로 네이버 쿠키는 그대로 읽힌다.)
 pub fn stored_cookie_from_parts(
     name: &str,
     value: &str,
     domain: Option<&str>,
     path: Option<&str>,
-    fallback_host: &str,
 ) -> StoredCookie {
-    let domain = domain
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-        .unwrap_or(fallback_host);
+    let domain = domain.map(str::trim).unwrap_or_default();
     StoredCookie::new(name, value, domain).with_path(path.filter(|p| !p.is_empty()).unwrap_or("/"))
 }
-
-/// 인증 쿠키가 실릴 수 있는 NAVER 호스트 — host-only 쿠키 도메인 보정용.
-pub const NAVER_COOKIE_FALLBACK_HOST: &str = ".naver.com";
 
 pub fn to_stored(cookie: &Cookie<'_>) -> StoredCookie {
     stored_cookie_from_parts(
@@ -35,7 +32,6 @@ pub fn to_stored(cookie: &Cookie<'_>) -> StoredCookie {
         cookie.value(),
         cookie.domain(),
         cookie.path(),
-        NAVER_COOKIE_FALLBACK_HOST,
     )
 }
 
@@ -117,19 +113,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn host_only_cookie_gets_fallback_domain() {
-        let c = stored_cookie_from_parts("NID_AUT", "v", None, None, ".naver.com");
-        assert_eq!(c.domain, ".naver.com");
-        assert_eq!(c.path, "/");
+    fn cookie_without_a_domain_is_never_a_naver_cookie() {
+        for domain in [None, Some(""), Some("  ")] {
+            for name in ["NID_AUT", "NID_SES"] {
+                let c = stored_cookie_from_parts(name, "v", domain, None);
+                assert_eq!(c.domain, "");
+                assert_eq!(c.path, "/");
+                assert!(!c.is_naver_auth_cookie(), "{name} {domain:?}");
+            }
+        }
+        // 웹뷰 쿠키 그대로도 — Domain 속성이 없으면 네이버로 올리지 않는다.
+        let stored = to_stored(&Cookie::build(("NID_AUT", "evil")).path("/").build());
+        assert!(!stored.is_naver_auth_cookie());
+    }
+
+    /// 네이버 호스트가 준 host-only 쿠키(웹뷰가 그 호스트를 도메인으로 알려 준다)는 그대로 로그인 쿠키다.
+    #[test]
+    fn host_only_naver_cookie_is_kept() {
+        let c = stored_cookie_from_parts("NID_AUT", "v", Some("nid.naver.com"), None);
         assert!(c.is_naver_auth_cookie());
     }
 
     #[test]
     fn explicit_domain_and_path_are_kept() {
-        let c = stored_cookie_from_parts("NID_SES", "v", Some(".naver.com"), Some("/x"), "h");
+        let c = stored_cookie_from_parts("NID_SES", "v", Some(".naver.com"), Some("/x"));
         assert_eq!(c.domain, ".naver.com");
         assert_eq!(c.path, "/x");
-        let other = stored_cookie_from_parts("NID_SES", "v", Some("evil.com"), None, "h");
+        let other = stored_cookie_from_parts("NID_SES", "v", Some("evil.com"), None);
         assert!(!other.is_naver_auth_cookie());
     }
 

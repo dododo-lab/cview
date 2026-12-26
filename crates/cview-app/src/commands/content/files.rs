@@ -87,16 +87,25 @@ pub(crate) fn is_inside(path: &Path, root: &Path) -> bool {
             .any(|c| c == std::path::Component::ParentDir)
 }
 
-/// 화면이 넘긴 경로를 열어도 되는가 — 네트워크 위치는 앱이 스스로 저장하는 곳(사용자 폴더를 NAS 로 옮긴 경우 등)과 받은 파일만.
-/// 이 검사 앞에서는 그 경로로 아무것도 묻지 않는다([`is_network_path`]).
+/// 실제 위치로 견준 `path` 가 `roots` 중 하나의 안인가 — `..`·심볼릭 링크를 풀어서 본다. 없는 폴더는 건너뛰고, `path` 를
+/// 풀지 못하면(없는 파일) 오류. 네트워크 위치에는 부르지 않는다([`is_network_path`]).
+pub(super) fn resolves_inside(path: &Path, roots: &[PathBuf]) -> std::io::Result<bool> {
+    let real = path.canonicalize()?;
+    Ok(roots
+        .iter()
+        .filter(|root| root.is_absolute() && !is_network_path(&root.to_string_lossy()))
+        .filter_map(|root| root.canonicalize().ok())
+        .any(|root| is_inside(&real, &root)))
+}
+
+/// 화면이 넘긴 경로를 열어도 되는가 — 앱이 스스로 저장하는 곳(녹화·받기·스크린샷·채팅·앱 데이터·로그)과 받은 기록에 있는
+/// 파일만. 네트워크 위치(사용자 폴더를 NAS 로 옮긴 경우 등)는 글자로만 견준다 — 이 검사 앞에서는 그 경로로 아무것도
+/// 묻지 않는다([`is_network_path`]). 이 기기의 경로는 실제 위치로 견준다([`resolves_inside`]).
 pub(super) fn check_reachable_path<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     path: &str,
 ) -> CmdResult<()> {
     use tauri::Manager;
-    if !is_network_path(path) {
-        return Ok(());
-    }
     let target = Path::new(path);
     let paths = app.path();
     let mut roots: Vec<PathBuf> = ["screenshot", "recording", "chat"]
@@ -106,21 +115,39 @@ pub(super) fn check_reachable_path<R: tauri::Runtime>(
         .chain(paths.app_log_dir().ok())
         .collect();
     if let Some(services) = app.try_state::<AppServices>() {
-        let home = current_user_home().unwrap_or_else(std::env::temp_dir);
-        roots.push(resolve_user_dir(
-            &services.settings.player().screenshot_path,
-            &home,
+        // 비어 있으면 기본 폴더를 쓴다 — 빈 값을 펼치면 사용자 폴더 전체가 된다.
+        let configured = services.settings.player().screenshot_path;
+        if !configured.trim().is_empty() {
+            let home = current_user_home().unwrap_or_else(std::env::temp_dir);
+            roots.push(resolve_user_dir(&configured, &home));
+        }
+    }
+    if let Some(downloads) = app.try_state::<crate::commands::download::Downloads>() {
+        if downloads.has_record(target) {
+            return Ok(());
+        }
+        roots.push(downloads.folder().to_path_buf());
+    }
+    if is_network_path(path) {
+        if roots.iter().any(|root| is_inside(target, root)) {
+            return Ok(());
+        }
+        return Err(CommandError(
+            "앱이 저장하지 않은 네트워크 위치는 열 수 없습니다".into(),
         ));
     }
-    let downloaded = app
-        .try_state::<crate::commands::download::Downloads>()
-        .is_some_and(|d| d.knows_path(target));
-    if downloaded || roots.iter().any(|root| is_inside(target, root)) {
-        return Ok(());
+    match target
+        .is_absolute()
+        .then(|| resolves_inside(target, &roots))
+    {
+        Some(Ok(true)) => Ok(()),
+        Some(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(CommandError("파일이 없습니다".into()))
+        }
+        _ => Err(CommandError(
+            "앱이 저장하지 않은 위치는 열 수 없습니다".into(),
+        )),
     }
-    Err(CommandError(
-        "앱이 저장하지 않은 네트워크 위치는 열 수 없습니다".into(),
-    ))
 }
 
 /// 파일 이름 정리 — 경로 구분자·제어 문자를 지우고 길이를 줄인다.
@@ -250,8 +277,11 @@ pub async fn save_file(
     let home = current_user_home().unwrap_or_else(std::env::temp_dir);
     let configured = (kind == "screenshot")
         .then(|| services.settings.player().screenshot_path)
-        .filter(|p| !p.trim().is_empty())
-        .map(|p| resolve_user_dir(&p, &home));
+        .filter(|p| !p.trim().is_empty());
+    let configured = match configured {
+        Some(folder) => Some(configured_save_dir(&folder, &home)?),
+        None => None,
+    };
     let dir = configured.unwrap_or_else(|| app_save_dir(&app, &kind));
     // 저장 폴더가 느린 디스크(외장·네트워크)일 수 있다 — 재생·채팅과 같은 비동기 작업자를 세우지 않게 따로 쓴다.
     let path = tokio::task::spawn_blocking(move || write_new_file(&dir, &file_name, &bytes))
@@ -263,6 +293,18 @@ pub async fn save_file(
         server.queue_media("screenshot", &path);
     }
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// 설정에 적은 저장 폴더로 저장해도 되면 그 절대 경로. 네트워크 위치에는 쓰지 않는다 — 설정 값은 화면이 바꿀 수 있고, Windows 는
+/// 그 서버에 로그인 정보를 보낸다([`is_network_path`]). 사용자 폴더 자체를 운영체제가 NAS 로 옮겨 둔 것은 설정 값이 아니라 막지 않는다.
+/// 순수 함수.
+pub(super) fn configured_save_dir(folder: &str, home: &Path) -> CmdResult<PathBuf> {
+    if is_network_path(folder) {
+        return Err(CommandError(
+            "네트워크 위치에는 저장할 수 없습니다 — 설정에서 스크린샷 폴더를 이 기기의 폴더로 바꿔 주세요".into(),
+        ));
+    }
+    Ok(resolve_user_dir(folder, home))
 }
 
 /// 설정에 적은 저장 폴더 → 절대 경로. 앞뒤 공백을 지우고 `~`·`%USERPROFILE%` 를 펼치며, 상대 경로는 사용자 폴더

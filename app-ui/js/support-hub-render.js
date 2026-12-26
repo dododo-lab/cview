@@ -1,7 +1,7 @@
 // 응원 센터(support-hub.js) 불러오기·그리기 — 탭 자료 불러오기, 머리(받는 사람·보유 치즈·탭)·본문 그리기, 입력이 바뀔 때 고치기, 확인할 내역.
 // 2026-12-08 support-hub.js 모듈 분할로 옮겼다.
 import { api } from './api.js';
-import { esc, toast } from './dom.js';
+import { esc, safeUrl, toast } from './dom.js';
 import { friendlyError } from './cards.js';
 import { SUPPORT_ICON as I, SUPPORT_TABS, won, tierOptions, subscriptionQuote } from './support.js';
 import { TABS, H, key, entry, setReason, disarm, focusFirst, syncBalance } from './support-hub-state.js';
@@ -107,8 +107,9 @@ function offOf(tab) {
 function avatarHtml(t, cls = '') {
   const name = t.channelName || '채널';
   const initial = esc([...name][0] || '?');
-  return t.imageUrl
-    ? `<span class="hub-ava ${cls}" aria-hidden="true"><img src="${esc(t.imageUrl)}" alt="" referrerpolicy="no-referrer" decoding="async"></span>`
+  const image = safeUrl(t.imageUrl);
+  return image
+    ? `<span class="hub-ava ${cls}" aria-hidden="true"><img src="${esc(image)}" alt="" referrerpolicy="no-referrer" decoding="async"></span>`
     : `<span class="hub-ava is-initial ${cls}" aria-hidden="true">${initial}</span>`;
 }
 

@@ -147,14 +147,16 @@ function parseVideoInput() {
   const seq = H.lookupSeq;
   const channelId = H.target.channelId;
   const url = f.url.trim();
+  // 이 조회의 답을 아직 이 화면에 써도 되는가 — 그사이 주소·받는 사람·초안이 바뀌지 않았을 때만.
+  const current = () => seq === H.lookupSeq && Boolean(H.sheet) && H.target.channelId === channelId && H.forms.video === f;
   H.lookupTimer = setTimeout(async () => {
     try {
       const meta = await api.videoDonationLookup(channelId, url);
-      if (seq !== H.lookupSeq || !H.sheet) return;
+      if (!current()) return;
       f.meta = meta;
       if (meta.duration && f.start >= meta.duration) { f.start = 0; f.startText = mmss(0); const s = H.sheet.querySelector('#v-start'); if (s) s.value = f.startText; }
     } catch (e) {
-      if (seq !== H.lookupSeq || !H.sheet) return;
+      if (!current()) return;
       f.error = e.message || '영상 정보를 확인하지 못했습니다';
     }
     f.looking = false;

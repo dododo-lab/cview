@@ -43,7 +43,7 @@ mod video;
 pub use chat::*;
 pub use mission::*;
 pub use models::*;
-pub use requests::{GiftAccount, checked_payment_url};
+pub use requests::{CommerceAccount, checked_payment_url};
 pub use video::*;
 
 /// 웹 기본 최소 후원액(`minCurrencyPayAmount ?? 1e3`).
@@ -159,13 +159,6 @@ fn group(n: i64) -> String {
         out.push(c);
     }
     if n < 0 { format!("-{out}") } else { out }
-}
-
-/// 경로 한 칸으로 안전하게 — 채널 ID 는 16진수지만 화면에서 온 값이라 `/`·`?` 를 막는다. 순수 함수.
-fn path_segment(raw: &str) -> String {
-    raw.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-        .collect()
 }
 
 #[cfg(test)]

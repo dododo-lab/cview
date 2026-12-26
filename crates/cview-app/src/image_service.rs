@@ -71,9 +71,14 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(15);
 /// 따라갈 리다이렉트 수 상한.
 const MAX_IMAGE_REDIRECTS: usize = 5;
 
-/// 받을 수 있는 이미지 호스트(접미사). 치지직·네이버 이미지 CDN 뿐이다.
-const ALLOWED_HOST_SUFFIXES: [&str; 4] =
-    [".pstatic.net", ".akamaized.net", ".naver.net", ".naver.com"];
+/// 받을 수 있는 이미지 호스트(접미사). 치지직·네이버 이미지 CDN 뿐이다. `akamaized.net` 은 누구나 쓰는 CDN 이라 라이브 썸네일
+/// 호스트만 받는다 — 화면(dom.js `IMAGE_HOSTS`)과 같게 둔다(다른 호스트의 이미지는 화면이 이 캐시를 거치지 않고 직접 받는다).
+const ALLOWED_HOST_SUFFIXES: [&str; 4] = [
+    ".pstatic.net",
+    ".livecloud-thumb.akamaized.net",
+    ".naver.net",
+    ".naver.com",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageError {

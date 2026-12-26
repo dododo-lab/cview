@@ -35,7 +35,12 @@ impl Brew {
     }
 
     fn at(exe: &Path) -> Option<Self> {
-        if !exe.is_file() {
+        // SAFETY: 인자도 실패도 없는 조회다.
+        let me = unsafe { libc::geteuid() };
+        // 실행하기 전에 본다 — 관리자 권한으로 돌거나, 내 것이 아니거나, 누구나 고칠 수 있는 파일이면 부르지 않는다.
+        let trusted = std::fs::metadata(exe)
+            .is_ok_and(|m| m.is_file() && m.uid() == me && m.mode() & 0o002 == 0);
+        if me == 0 || !trusted {
             return None;
         }
         let path = |flag: &str| {
@@ -49,10 +54,9 @@ impl Brew {
             prefix: path("--prefix")?,
             repository: path("--repository")?,
         };
-        // SAFETY: 인자도 실패도 없는 조회다.
-        let me = unsafe { libc::geteuid() };
-        let mine = std::fs::metadata(&brew.repository).is_ok_and(|m| m.uid() == me);
-        (mine && me != 0).then_some(brew)
+        std::fs::metadata(&brew.repository)
+            .is_ok_and(|m| m.uid() == me)
+            .then_some(brew)
     }
 
     /// 이 CView 를 Homebrew 가 이미 관리하는가.
@@ -134,6 +138,26 @@ fn command(exe: &Path) -> Command {
         .env("HOMEBREW_NO_COLOR", "1")
         .current_dir("/");
     cmd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// 누구나 고칠 수 있는 brew 는 실행조차 하지 않는다.
+    #[test]
+    fn a_world_writable_brew_is_never_run() {
+        let dir = std::env::temp_dir().join(format!("cview-brew-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (exe, ran) = (dir.join("brew"), dir.join("ran"));
+        std::fs::write(&exe, format!("#!/bin/sh\ntouch '{}'\n", ran.display())).unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o777)).unwrap();
+        let found = Brew::at(&exe).is_some();
+        let started = ran.exists();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(!found && !started);
+    }
 }
 
 /// 실제 Homebrew 와 내부 업데이트 서버로 끝까지 — 서명된 이전 릴리스로 옮기기 · 새 버전 받기 · 교체 · 서명·공증 확인.

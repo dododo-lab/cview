@@ -184,11 +184,34 @@ pub(crate) fn clears_stale_cookies_before_login(state: &AuthState, window_open: 
     !window_open && matches!(state, AuthState::Expired)
 }
 
+/// 로그인 흐름을 멈추고 로그인·결제 창을 닫는다 — 예전엔 로그아웃해도 열린 결제 창이 이전 계정으로 남았고, 진행 중이던 로그인 흐름이
+/// 막 지운 쿠키를 다시 넣을 수 있었다. 쿠키를 지우기 전에 부른다.
+async fn close_session_windows(app: &AppHandle, services: &AppServices) {
+    let task = services
+        .login_task
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    if let Some(task) = task {
+        task.abort();
+        // 멈춘 것을 보고 나서 쿠키를 지운다.
+        let _ = task.await;
+    }
+    for label in crate::nav_guard::EXTERNAL_WINDOWS {
+        if let Some(window) = app.get_webview_window(label)
+            && let Err(e) = window.close()
+        {
+            tracing::warn!(window = label, "창을 닫지 못했습니다: {e}");
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn auth_logout(
     app: AppHandle,
     services: State<'_, AppServices>,
 ) -> CmdResult<AuthStatusDto> {
+    close_session_windows(&app, &services).await;
     // 채팅은 로그인 쿠키로 연결돼 있을 수 있다 — 끊는다.
     services.chat.disconnect().await;
     services.auth.logout().await;

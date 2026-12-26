@@ -4,6 +4,8 @@
 
 use cview_core::protocols::{CachePolicy, EndpointProtocol, HttpMethod, QueryItem};
 
+use crate::client::path_segment;
+
 /// `/service/v1/lives` 정렬 방식. 전체 통계용 cursor sweep 만 `Latest` 를 명시한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TopLivesSortType {
@@ -158,44 +160,73 @@ impl EndpointProtocol for ChzzkEndpoint {
             ChannelInfo { channel_id }
             | ChannelFollowStatus { channel_id }
             | ChannelAvatar { channel_id } => {
-                format!("/service/v1/channels/{channel_id}")
+                format!("/service/v1/channels/{}", path_segment(channel_id))
             }
             ChannelViewerInfo { channel_id } => {
-                format!("/service/v1.1/channels/{channel_id}/my-info")
+                format!(
+                    "/service/v1.1/channels/{}/my-info",
+                    path_segment(channel_id)
+                )
             }
-            LiveDetail { channel_id } => format!("/service/v3/channels/{channel_id}/live-detail"),
+            LiveDetail { channel_id } => format!(
+                "/service/v3/channels/{}/live-detail",
+                path_segment(channel_id)
+            ),
             TimeMachinePlayback { channel_id } => {
-                format!("/service/v1.1/channels/{channel_id}/live-playback-json")
+                format!(
+                    "/service/v1.1/channels/{}/live-playback-json",
+                    path_segment(channel_id)
+                )
             }
             // [WatchCount 2026-07-17] v1 은 폐기(9004) — v3 사용.
-            LiveStatus { channel_id } => format!("/polling/v3/channels/{channel_id}/live-status"),
+            LiveStatus { channel_id } => format!(
+                "/polling/v3/channels/{}/live-status",
+                path_segment(channel_id)
+            ),
             Following { .. } => "/service/v1/channels/followings".into(),
             Follow { channel_id } | Unfollow { channel_id } => {
-                format!("/service/v1/channels/{channel_id}/follow")
+                format!("/service/v1/channels/{}/follow", path_segment(channel_id))
             }
             SearchChannel { .. } => "/service/v1/search/channels".into(),
             SearchLive { .. } => "/service/v1/search/lives".into(),
             SearchVideo { .. } => "/service/v1/search/videos".into(),
             ChatAccessToken { chat_channel_id } => {
-                format!("/polling/v3/channels/{chat_channel_id}/access-token")
+                format!(
+                    "/polling/v3/channels/{}/access-token",
+                    path_segment(chat_channel_id)
+                )
             }
-            VodList { channel_id, .. } => format!("/service/v1/channels/{channel_id}/videos"),
+            VodList { channel_id, .. } => {
+                format!("/service/v1/channels/{}/videos", path_segment(channel_id))
+            }
             VodDetail { video_no } => format!("/service/v3/videos/{video_no}"),
-            ClipList { channel_id, .. } => format!("/service/v1/channels/{channel_id}/clips"),
-            ClipDetail { clip_uid } => format!("/service/v1/clips/{clip_uid}/detail"),
-            ClipInkey { clip_uid } => format!("/service/v1/clips/{clip_uid}/inkey"),
+            ClipList { channel_id, .. } => {
+                format!("/service/v1/channels/{}/clips", path_segment(channel_id))
+            }
+            ClipDetail { clip_uid } => {
+                format!("/service/v1/clips/{}/detail", path_segment(clip_uid))
+            }
+            ClipInkey { clip_uid } => format!("/service/v1/clips/{}/inkey", path_segment(clip_uid)),
             HomePopularClips { .. } => "/service/v1/home/recommended/clips".into(),
             TopLives { .. } => "/service/v1/lives".into(),
             UserStatus => "/service/v1/users/me".into(),
             // 2026 치지직 개편으로 emoticon-deploy 는 404 — 웹과 같은 emoji-packs(필드도 emoji*) 를 쓴다.
             EmoticonDeploy { channel_id } => {
-                format!("/service/v1/channels/{channel_id}/emoji-packs")
+                format!(
+                    "/service/v1/channels/{}/emoji-packs",
+                    path_segment(channel_id)
+                )
             }
-            EmoticonPack { pack_id } => format!("/service/v1/emoticon-packs/{pack_id}"),
+            EmoticonPack { pack_id } => {
+                format!("/service/v1/emoticon-packs/{}", path_segment(pack_id))
+            }
             UserEmoticons => "/service/v2/emoticons".into(),
             BasicEmoticonPacks => "/service/v1/emoticons".into(),
             WeeklyDonationRanking { channel_id, .. } => {
-                format!("/commercial/v1/channels/{channel_id}/donation/rank/weekly")
+                format!(
+                    "/commercial/v1/channels/{}/donation/rank/weekly",
+                    path_segment(channel_id)
+                )
             }
         }
     }

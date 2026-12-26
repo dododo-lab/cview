@@ -127,7 +127,13 @@ fn configured(v: Option<&str>) -> Option<&str> {
     v.map(str::trim).filter(|v| !v.is_empty())
 }
 
-/// 쓸 피드 주소 — 실행 시 환경 변수 `CVIEW_UPDATE_URL` → 빌드 때 넣은 값. 둘 다 없으면 `None`(업데이트 확인 꺼짐).
+/// 실행 시 환경 변수로 받은 피드 주소를 쓸지 — 개발 빌드(`debug_assertions`)만. 배포한 앱이 환경 변수 하나로 다른
+/// 피드(예: 다른 배포 채널)를 보게 하지 않는다. 순수 함수.
+pub(super) fn runtime_feed_override(runtime: Option<String>, dev_build: bool) -> Option<String> {
+    runtime.filter(|_| dev_build)
+}
+
+/// 쓸 피드 주소 — 실행 시 환경 변수 `CVIEW_UPDATE_URL`(개발 빌드만, [`runtime_feed_override`]) → 빌드 때 넣은 값. 둘 다 없으면 `None`(업데이트 확인 꺼짐).
 /// 예비 피드는 없다. 순수 함수.
 pub(super) fn update_feed_url(
     runtime: Option<&str>,
@@ -139,9 +145,12 @@ pub(super) fn update_feed_url(
         .transpose()
 }
 
-/// 지금 설정된 피드 주소(실행 시 환경 변수 → 빌드 때 넣은 값).
+/// 지금 설정된 피드 주소 — 배포 빌드는 빌드 때 넣은 값만, 개발 빌드는 실행 시 환경 변수가 먼저.
 pub(super) fn current_feed_url() -> Result<Option<url::Url>, CommandError> {
-    let runtime = std::env::var("CVIEW_UPDATE_URL").ok();
+    let runtime = runtime_feed_override(
+        std::env::var("CVIEW_UPDATE_URL").ok(),
+        cfg!(debug_assertions),
+    );
     update_feed_url(runtime.as_deref(), EMBEDDED_UPDATE_FEED)
 }
 
@@ -184,7 +193,11 @@ pub async fn update_check(app: AppHandle) -> CmdResult<UpdateCheckDto> {
 /// 이 버전의 릴리스 노트를 받을 곳 — 내부 업데이트 서버의 버전별 manifest(업데이트 피드와 같은 모양, `body` 가 노트).
 /// 버전 글자는 숫자·영문·`.`·`-` 만.
 pub(super) fn release_notes_url(base: &str, version: &str) -> Result<url::Url, CommandError> {
+    // `.`·`..` 은 폴더 이름이 아니라 경로를 바꾼다.
     if version.is_empty()
+        || version.starts_with('.')
+        || version.ends_with('.')
+        || version.contains("..")
         || !version
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
@@ -215,6 +228,21 @@ impl ReleaseNotesDto {
             page_url: None,
         }
     }
+}
+
+/// 서명을 확인한 릴리스만 남긴다 — 서버가 준 노트와 페이지 주소를 서명 없이 화면에 싣지 않는다(미서명이면 "없음"). 순수 함수.
+pub(super) fn signed_only(
+    outcome: CmdResult<Option<GitHubRelease>>,
+    verify: impl FnOnce(&GitHubRelease) -> bool,
+) -> CmdResult<Option<GitHubRelease>> {
+    outcome.map(|release| {
+        let release = release?;
+        if verify(&release) {
+            return Some(release);
+        }
+        tracing::warn!("릴리스 노트의 서명을 확인하지 못해 보이지 않습니다");
+        None
+    })
 }
 
 /// 내부 서버에서 받은 결과로 답을 정한다. 순수 함수.
@@ -249,7 +277,10 @@ pub async fn release_notes(app: AppHandle) -> CmdResult<ReleaseNotesDto> {
     let Some(base) = current_feed_url()?.as_ref().and_then(update_base) else {
         return Ok(ReleaseNotesDto::without_notes(version));
     };
-    let mut outcome = fetch_release(release_notes_url(&base, &version)?).await;
+    let mut outcome = signed_only(
+        fetch_release(release_notes_url(&base, &version)?).await,
+        crate::updater::release_is_signed,
+    );
     if matches!(outcome, Ok(None)) {
         // 완성본 폴더가 생기기 전 설치한 경우에도 현재 버전의 서명된 노트를 보인다.
         if let Ok(Some(early)) = fetch_current_release().await

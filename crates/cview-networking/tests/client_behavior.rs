@@ -21,7 +21,7 @@ use cview_networking::cache::Clock;
 use cview_networking::response::AllLivesStopReason;
 use cview_networking::{
     ChzzkApiClient, ChzzkEndpoint, ClientConfig, HttpRequest, HttpResponse, HttpTransport,
-    ResponseCache, TransportError, TraversalOptions,
+    RequestRoute, ResponseCache, TransportError, TraversalOptions,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -1394,6 +1394,8 @@ async fn ad_requests_skip_the_api_gate() {
         Some(1024 * 1024),
         "본문 상한을 받는 중에 건다"
     );
+    assert_eq!(req.route, RequestRoute::AdDocument);
+    assert_eq!(t.request(1).route, RequestRoute::AdTracking);
     assert!(!c.reset_connections(), "가짜 전송은 비울 풀이 없다");
 }
 
@@ -2038,7 +2040,7 @@ async fn gift_with_an_invalid_receiver_explains_and_never_starts_payment() {
         ok(json!({"invalidCandidateList": [{"userIdHash": "a"}]}))
     });
     let c = client(t.clone(), Some(MockAuth::with_cookies()));
-    let account = c.gift_account().await;
+    let account = c.commerce_account().await;
     let e = c
         .gift_payment_url(account, &gift_order(&["a", "b"]), None)
         .await
@@ -2055,7 +2057,7 @@ async fn gift_payment_start_is_sent_once_and_an_unknown_result_says_so() {
         Err(TransportError::TimedOut("timed out".into()))
     });
     let c = client(t.clone(), Some(MockAuth::with_cookies()));
-    let account = c.gift_account().await;
+    let account = c.commerce_account().await;
     let e = c
         .gift_payment_url(account, &gift_order(&[]), None)
         .await
@@ -2081,7 +2083,7 @@ async fn gift_never_starts_payment_with_another_account() {
         },
     );
     let c = client(t.clone(), Some(auth.clone()));
-    let account = c.gift_account().await;
+    let account = c.commerce_account().await;
     assert!(
         c.gift_payment_url(account, &gift_order(&["a"]), None)
             .await
@@ -2089,7 +2091,7 @@ async fn gift_never_starts_payment_with_another_account() {
     );
     assert_eq!(t.sends(), 1, "바뀐 계정으로 결제를 시작했다");
     // 자동 선정은 확인 요청이 없다 — 가격을 확인한 뒤 바뀐 것도 막는다.
-    let account = c.gift_account().await;
+    let account = c.commerce_account().await;
     auth.generation.fetch_add(1, Ordering::SeqCst);
     let e = c
         .gift_payment_url(account, &gift_order(&[]), None)
@@ -2097,4 +2099,52 @@ async fn gift_never_starts_payment_with_another_account() {
         .unwrap_err();
     assert!(e.to_string().contains("로그인이 바뀌어"), "{e}");
     assert_eq!(t.sends(), 1, "바뀐 계정으로 결제를 시작했다");
+}
+
+fn chat_donation() -> cview_networking::commerce::ChatDonation {
+    cview_networking::commerce::ChatDonation {
+        channel_id: "ch".into(),
+        live_id: 7,
+        amount: 1000,
+        text: "응원".into(),
+        anonymous: false,
+        replace_prohibited_word: false,
+    }
+}
+
+/// 설정을 확인하는 사이 로그인 계정이 바뀌면 새 계정의 치즈로 후원하지 않는다.
+#[tokio::test]
+async fn donation_never_posts_with_another_account() {
+    let auth = MockAuth::with_cookies();
+    let t = MockTransport::new(Duration::ZERO, |_, _| ok(json!({})));
+    let c = client(t.clone(), Some(auth.clone()));
+    let account = c.commerce_account().await;
+    c.donate_chat(account, &chat_donation()).await.unwrap();
+    assert_eq!(t.sends(), 1, "같은 계정이면 한 번 보낸다");
+    auth.generation.fetch_add(1, Ordering::SeqCst);
+    let e = c.donate_chat(account, &chat_donation()).await.unwrap_err();
+    assert!(e.to_string().contains("로그인이 바뀌어"), "{e}");
+    assert_eq!(t.sends(), 1, "바뀐 계정으로 후원했다");
+}
+
+/// 경로를 벗어나는 ID 는 로그인 쿠키를 실은 요청을 아예 보내지 않는다.
+#[tokio::test]
+async fn ids_that_change_the_path_are_never_sent() {
+    let t = MockTransport::new(Duration::ZERO, |_, _| ok(json!({})));
+    let c = client(t.clone(), Some(MockAuth::with_cookies()));
+    for bad in ["../../users/me", "a?x=1", "a#b", "..", ""] {
+        let follow = ChzzkEndpoint::Follow {
+            channel_id: bad.into(),
+        };
+        assert!(c.request_raw(&follow).await.is_err(), "{bad:?}");
+        assert!(c.live_watch_status(bad).await.is_err(), "{bad:?}");
+        assert!(c.subscription_status(bad).await.is_err(), "{bad:?}");
+        for kind in [
+            cview_networking::client_ads::AdContentKind::Live,
+            cview_networking::client_ads::AdContentKind::Vod,
+        ] {
+            assert!(c.ad_request_context(kind, bad).await.is_err(), "{bad:?}");
+        }
+    }
+    assert_eq!(t.sends(), 0);
 }

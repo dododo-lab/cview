@@ -43,6 +43,8 @@ use crate::response::UserStatusInfo;
 use crate::transport::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::wait::GetWait;
 
+pub(crate) use request::MAX_API_BODY;
+
 /// 응답 본문 타입이 만족해야 하는 조건.
 pub trait ResponseBody: DeserializeOwned + Clone + Send + Sync + 'static {}
 impl<T: DeserializeOwned + Clone + Send + Sync + 'static> ResponseBody for T {}
@@ -362,12 +364,44 @@ fn encode_query_component(s: &str) -> String {
     out
 }
 
-/// `base` 에 `path` 를 붙이고 쿼리를 단다 (Swift `baseURL.appending(path:)` + `URLComponents.queryItems`).
+/// 경로 한 칸(채널·클립·팩 ID 등)을 안전하게 만든다. 순수 함수.
+///
+/// ID 는 화면·서버 응답에서 온 값이라, 경로를 바꿀 수 있는 글자(`/`·`\\`·`?`·`#`·`%`·제어 문자)가 있거나 `.`·`..`·빈 값이면
+/// 빈 칸을 돌려준다 — 그 경로는 [`build_url`] 이 거절하므로 로그인 쿠키를 실은 요청이 다른 API 로 새지 않는다. 글자를 조용히
+/// 지우면 엉뚱한 ID 로 요청이 나가므로 지우지 않는다. 그 밖의 글자는 퍼센트 인코딩한다.
+pub(crate) fn path_segment(raw: &str) -> String {
+    let unsafe_char = |c: char| matches!(c, '/' | '\\' | '?' | '#' | '%') || c.is_control();
+    if matches!(raw, "." | "..") || raw.contains(unsafe_char) {
+        return String::new();
+    }
+    encode_query_component(raw)
+}
+
+/// 앱이 만든 경로가 그대로 서버에 가는가 — 빈 칸(`//`·끝의 `/`)·`.`·`..`(인코딩한 것 포함)·질의·조각이 없다. 순수 함수.
+fn is_plain_path(path: &str) -> bool {
+    !path.contains(|c: char| matches!(c, '\\' | '?' | '#') || c.is_control())
+        && path
+            .strip_prefix('/')
+            .unwrap_or(path)
+            .split('/')
+            .all(|part| {
+                let part = part.replace("%2e", ".").replace("%2E", ".");
+                !matches!(part.as_str(), "" | "." | "..")
+            })
+}
+
+/// `base` 에 `path` 를 붙이고 쿼리를 단다. 경로를 벗어날 수 있는 칸([`path_segment`])이 있으면 보내지 않게 오류 (Swift `baseURL.appending(path:)` + `URLComponents.queryItems`).
 pub(crate) fn build_url(
     base: &Url,
     path: &str,
     query: Option<&[QueryItem]>,
 ) -> Result<Url, ApiError> {
+    if !is_plain_path(path) {
+        // 원문은 남이 준 값이라 오류 글에 싣지 않는다.
+        return Err(ApiError::NetworkError(
+            "요청 주소가 올바르지 않습니다".into(),
+        ));
+    }
     let mut url = base.clone();
     let base_path = url.path().trim_end_matches('/').to_string();
     let joined = if path.starts_with('/') {
@@ -767,6 +801,119 @@ impl ApiClientProtocol for ChzzkApiClient {
         T: DeserializeOwned + Clone + Send + Sync + 'static,
     {
         ChzzkApiClient::request::<T>(self, endpoint).await
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+    use crate::endpoint::ChzzkEndpoint;
+
+    const BAD_IDS: [&str; 14] = [
+        "",
+        ".",
+        "..",
+        "../users/me",
+        "a/../b",
+        "a/b",
+        "a\\b",
+        "a?x=1",
+        "a#frag",
+        "%2e%2e",
+        "a%2Fb",
+        "a\nb",
+        "a\tb",
+        "a\0b",
+    ];
+
+    fn base() -> Url {
+        Url::parse(DEFAULT_BASE_URL).unwrap()
+    }
+
+    #[test]
+    fn path_segment_keeps_ids_and_refuses_anything_that_changes_the_path() {
+        assert_eq!(path_segment("f00d-1_2"), "f00d-1_2");
+        assert_eq!(path_segment("a.b~c"), "a.b~c");
+        assert_eq!(path_segment("팩 1"), "%ED%8C%A9%201");
+        for bad in BAD_IDS {
+            assert_eq!(path_segment(bad), "", "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn build_url_refuses_paths_that_leave_the_api() {
+        for path in [
+            "",
+            "/",
+            "//evil.example/x",
+            "/service/v1/channels/",
+            "/service/v1/channels//follow",
+            "/service/v1/channels/../users/me",
+            "/service/v1/channels/%2e%2E/users/me",
+            "/service/v1/channels/.%2e/users/me",
+            "/service/v1/channels/a?x=1",
+            "/service/v1/channels/a#b",
+            "/service/v1\\channels",
+            "/service/.\t./x",
+        ] {
+            assert!(build_url(&base(), path, None).is_err(), "{path:?}");
+        }
+        let url = build_url(&base(), "/service/v1/clips/ab-1/detail", None).unwrap();
+        assert_eq!(
+            url.as_str(),
+            "https://api.chzzk.naver.com/service/v1/clips/ab-1/detail"
+        );
+        assert!(build_url(&base(), "v1/user/getUserStatus", None).is_ok());
+    }
+
+    /// ID 를 경로에 싣는 엔드포인트는 모두 — 나쁜 ID 면 주소를 만들지 못한다.
+    #[test]
+    fn endpoints_never_build_a_url_from_a_bad_id() {
+        for bad in BAD_IDS {
+            let id = || bad.to_string();
+            let endpoints = [
+                ChzzkEndpoint::ChannelInfo { channel_id: id() },
+                ChzzkEndpoint::ChannelViewerInfo { channel_id: id() },
+                ChzzkEndpoint::ChannelFollowStatus { channel_id: id() },
+                ChzzkEndpoint::ChannelAvatar { channel_id: id() },
+                ChzzkEndpoint::LiveDetail { channel_id: id() },
+                ChzzkEndpoint::TimeMachinePlayback { channel_id: id() },
+                ChzzkEndpoint::LiveStatus { channel_id: id() },
+                ChzzkEndpoint::Follow { channel_id: id() },
+                ChzzkEndpoint::Unfollow { channel_id: id() },
+                ChzzkEndpoint::ChatAccessToken {
+                    chat_channel_id: id(),
+                },
+                ChzzkEndpoint::VodList {
+                    channel_id: id(),
+                    page: 0,
+                    size: 1,
+                },
+                ChzzkEndpoint::ClipList {
+                    channel_id: id(),
+                    page: 0,
+                    size: 1,
+                    cursor: None,
+                    popular: false,
+                },
+                ChzzkEndpoint::ClipDetail { clip_uid: id() },
+                ChzzkEndpoint::ClipInkey { clip_uid: id() },
+                ChzzkEndpoint::EmoticonDeploy { channel_id: id() },
+                ChzzkEndpoint::EmoticonPack { pack_id: id() },
+                ChzzkEndpoint::WeeklyDonationRanking {
+                    channel_id: id(),
+                    rank_count: 1,
+                    with_my_rank: false,
+                },
+            ];
+            for e in endpoints {
+                assert!(
+                    build_url(&base(), &e.path(), e.query_items().as_deref()).is_err(),
+                    "{} {bad:?}",
+                    e.diagnostic_name()
+                );
+            }
+        }
     }
 }
 

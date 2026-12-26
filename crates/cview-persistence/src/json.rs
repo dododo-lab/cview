@@ -36,7 +36,24 @@ pub fn to_sorted_vec_pretty<T: Serialize + ?Sized>(value: &T) -> serde_json::Res
     serde_json::to_vec_pretty(&sorted_value(serde_json::to_value(value)?))
 }
 
-/// 임시 파일에 쓴 뒤 rename 하는 원자적 쓰기(Swift `Data.write(to:options:.atomic)`).
+/// 이 사용자만 읽고 쓰게 한다(폴더 0700, 파일 0600). 권한을 지원하지 않는 디스크도 있어 실패해도 이어 간다. Windows 는 사용자
+/// 폴더의 권한을 물려받아 할 일이 없다.
+pub(crate) fn restrict_to_owner(path: &std::path::Path, directory: bool) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if directory { 0o700 } else { 0o600 };
+        if let Err(e) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::debug!("파일 권한을 좁히지 못했습니다: {e}");
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (path, directory);
+}
+
+/// 임시 파일에 쓴 뒤 rename 하는 원자적 쓰기(Swift `Data.write(to:options:.atomic)`). 설정·기록이라 이 사용자만 읽게 만든다.
 pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let dir = path
@@ -49,7 +66,11 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> 
         .unwrap_or_default();
     let tmp = dir.join(format!(".{name}.tmp-{}", uuid::Uuid::new_v4()));
     let result = (|| {
-        let mut file = std::fs::File::create(&tmp)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&tmp)?;
         file.write_all(data)?;
         file.sync_all()?;
         std::fs::rename(&tmp, path)
@@ -58,4 +79,21 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> 
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn atomic_files_are_private_even_when_replacing_an_open_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.json");
+        std::fs::write(&path, b"old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        super::write_atomic(&path, b"new").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 }

@@ -280,7 +280,7 @@ export function safeUrl(value) {
 //   이미지 서버마다 받는 단계가 다르다(2026-10-31 실측: video-phinf w320·w400·w480·w640·w750, nng-phinf w640·w750).
 //   모르는 단계면 404 → Rust 이미지 서비스가 원본으로 한 번 더 받는다.
 // - static: 이모티콘·배지·사진 등 — 크기는 그대로, 캐시만.
-const IMAGE_HOSTS = /(^|\.)(pstatic\.net|akamaized\.net|naver\.net|naver\.com)$/i;
+const IMAGE_HOSTS = /(^|\.)(pstatic\.net|livecloud-thumb\.akamaized\.net|naver\.net|naver\.com)$/i;
 const CVIMG_BASE = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
   ? 'http://cvimg.localhost/'
   : 'cvimg://localhost/';

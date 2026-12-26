@@ -19,6 +19,7 @@ pub mod menu;
 pub mod multi_live;
 pub mod nav_guard;
 pub mod network_path;
+#[cfg(feature = "commerce")]
 pub mod payment;
 pub mod perf_log;
 pub mod playback;
@@ -35,7 +36,7 @@ pub mod window_prefs;
 pub mod windows;
 
 /// 외부 배포판(후원·구독 실행 기능 제거, 순수 재생·채팅판) 여부.
-/// `CVIEW_PUBLIC_EDITION=1` 로 빌드하면 켜진다.
+/// `commerce` 기능 없이 빌드하거나 `CVIEW_PUBLIC_EDITION=1` 로 빌드하면 켜진다(`build.rs` 의 `public_edition` 과 같은 규칙).
 pub fn is_public_edition() -> bool {
     true
 }
@@ -561,20 +562,35 @@ pub fn run() {
             commands::content::clip_play,
             commands::content::vod_detail,
             commands::content::channel_follow,
+            #[cfg(feature = "commerce")]
             commands::commerce::donation_panel,
+            #[cfg(feature = "commerce")]
             commands::commerce::donate_cheese,
+            #[cfg(feature = "commerce")]
             commands::commerce::gift_panel,
+            #[cfg(feature = "commerce")]
             commands::commerce::gift_candidates,
+            #[cfg(feature = "commerce")]
             commands::commerce::gift_begin,
+            #[cfg(feature = "commerce")]
             commands::commerce::subscription_panel,
+            #[cfg(feature = "commerce")]
             commands::commerce::subscription_begin,
+            #[cfg(feature = "commerce")]
             commands::commerce::cheese_charge_begin,
+            #[cfg(feature = "commerce")]
             commands::commerce::cheese_balance,
+            #[cfg(feature = "commerce")]
             commands::commerce::video_donation_panel,
+            #[cfg(feature = "commerce")]
             commands::commerce::video_donation_lookup,
+            #[cfg(feature = "commerce")]
             commands::commerce::donate_video,
+            #[cfg(feature = "commerce")]
             commands::commerce::mission_panel,
+            #[cfg(feature = "commerce")]
             commands::commerce::donate_mission,
+            #[cfg(feature = "commerce")]
             commands::commerce::join_mission,
             commands::content::favorite_set,
             commands::content::favorites_list,

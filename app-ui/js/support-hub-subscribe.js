@@ -1,5 +1,5 @@
 // 응원 센터(support-hub.js) 탭 4: 구독 — 화면·기간 단추·결제 금액 고치기. 2026-12-08 support-hub.js 모듈 분할로 옮겼다.
-import { esc } from './dom.js';
+import { esc, safeUrl } from './dom.js';
 import { SUPPORT_ICON as I, won, tierOptions, subscriptionQuote, tierFrom } from './support.js';
 import { H, setReason } from './support-hub-state.js';
 import { payNote, closeOnly, emptyState, webButton } from './support-hub-parts.js';
@@ -13,11 +13,12 @@ function subscribeView(sp) {
   }
   if (st.subscribing) {
     const info = st.info || {};
+    const badge = safeUrl(info.lastBadgeImageUrl);
     const next = info.nextPublishYmdt ? String(info.nextPublishYmdt).slice(0, 10) : '';
     return {
       body: `
         <div class="subbed-card">
-          ${info.lastBadgeImageUrl ? `<img class="sub-badge-img" src="${esc(info.lastBadgeImageUrl)}" alt="" width="44" height="44" referrerpolicy="no-referrer">` : `<span class="sub-badge" aria-hidden="true">${I.star}</span>`}
+          ${badge ? `<img class="sub-badge-img" src="${esc(badge)}" alt="" width="44" height="44" referrerpolicy="no-referrer">` : `<span class="sub-badge" aria-hidden="true">${I.star}</span>`}
           <div class="subbed-main">
             <div class="subbed-title"><b>${esc(info.tierName || '구독 중')}</b>${info.renewalType === 'AUTO_RENEWAL' ? `<span class="auto-badge">${I.check}자동 갱신</span>` : ''}</div>
             <div class="subbed-streak">${info.totalMonth ? `<b>${won(info.totalMonth)}</b>개월째 구독 중` : '구독 중'}</div>

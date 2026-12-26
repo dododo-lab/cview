@@ -21,7 +21,7 @@ use crate::validator;
 use cview_core::utils::value_shapes;
 
 /// API 응답 본문의 상한 — 실제로는 팔로잉 전체 목록도 몇 MB 를 넘지 않는다. 끝나지 않는 본문이 메모리를 채우지 않게.
-const MAX_API_BODY: usize = 32 * 1024 * 1024;
+pub(crate) const MAX_API_BODY: usize = 32 * 1024 * 1024;
 
 /// 신호 진단이 모양을 적을 응답의 이름표 — 방송 상태 두 가지만. 순수 함수.
 fn live_shape_label(path: &str) -> Option<&'static str> {

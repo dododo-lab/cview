@@ -112,8 +112,9 @@ fn err(msg: impl Into<String>) -> CommandError {
     CommandError(msg.into())
 }
 
-/// 피드 서명 공개 키 목록(저장소 `update-signing-keys.txt`). 비어 있으면 어떤 피드도 자동 설치하지 않는다.
-pub const TRUSTED_KEYS: &str = include_str!("../update-signing-keys.txt");
+/// 피드 서명 공개 키 목록. 비어 있으면 어떤 피드도 자동 설치하지 않는다. 어느 파일을 넣을지는 `build.rs` 가 정한다 —
+/// 내부판은 `update-signing-keys.txt`, 외부 배포판은 `update-signing-keys-public.txt`(키가 아직 없으면 내부판 키).
+pub const TRUSTED_KEYS: &str = include_str!(env!("CVIEW_TRUSTED_KEYS_FILE"));
 
 /// 받기·설치가 겹치지 않게 — 미리 받는 중에 설치를 누르면 받기가 끝난 뒤 이어 간다.
 static WORK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());

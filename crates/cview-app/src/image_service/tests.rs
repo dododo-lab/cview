@@ -73,6 +73,13 @@ fn only_https_image_cdns_are_allowed() {
     assert!(is_allowed_image_url(URL));
     assert!(!is_allowed_image_url("http://nng-phinf.pstatic.net/a.png"));
     assert!(!is_allowed_image_url("https://example.com/a.png"));
+    assert!(is_allowed_image_url(
+        "https://livecloud-thumb.akamaized.net/a.jpg"
+    ));
+    assert!(!is_allowed_image_url("https://other.akamaized.net/a.jpg"));
+    assert!(!is_allowed_image_url(
+        "https://xlivecloud-thumb.akamaized.net/a.jpg"
+    ));
     assert!(!is_allowed_image_url("https://pstatic.net.evil.com/a.png"));
     assert!(!is_allowed_image_url("file:///etc/passwd"));
     assert!(!is_allowed_image_url("https://a.pstatic.net:8443/a.png"));
@@ -87,7 +94,11 @@ fn redirect_hops_follow_the_same_policy() {
     let hop = |s: &str| Url::parse(s).unwrap();
     let prev = std::slice::from_ref(&start);
     assert_eq!(
-        redirect_decision(&hop("https://b.akamaized.net/a.png"), prev, allowed),
+        redirect_decision(
+            &hop("https://livecloud-thumb.akamaized.net/a.png"),
+            prev,
+            allowed
+        ),
         RedirectDecision::Follow
     );
     // 허용 → 비허용 호스트, HTTPS → HTTP, 다른 포트
@@ -104,7 +115,7 @@ fn redirect_hops_follow_the_same_policy() {
         );
     }
     // 순환
-    let second = hop("https://b.akamaized.net/a.png");
+    let second = hop("https://livecloud-thumb.akamaized.net/a.png");
     assert_eq!(
         redirect_decision(&start, &[start.clone(), second], allowed),
         RedirectDecision::Loop

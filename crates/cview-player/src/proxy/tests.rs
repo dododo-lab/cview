@@ -1703,6 +1703,20 @@ async fn upstream_fetch_uses_same_headers_and_validates_ranges() {
     assert_eq!(denied.status, 0);
 }
 
+/// 레코더의 상류 본문은 상한까지만 메모리에 담는다.
+#[tokio::test]
+async fn capped_body_stops_at_the_limit() {
+    let mock = spawn_mock(range_handler()).await;
+    let proxy = proxy_for(&mock);
+    let port = proxy.start(HOST).await.unwrap();
+    let whole = range_body();
+    let read =
+        |max: usize| async move { super::read_capped(get(port, "/r/x.m4s").await, max).await };
+    assert_eq!(read(whole.len()).await.unwrap(), &whole[..]);
+    assert!(read(whole.len() - 1).await.is_none());
+    proxy.stop();
+}
+
 #[tokio::test]
 async fn supply_gap_is_noted_only_for_segments() {
     let handler: Handler = Arc::new(|s: &Seen| {
@@ -1741,8 +1755,38 @@ async fn foreign_origin_is_refused() {
     )
     .await
     .unwrap();
-    let (status, _, _) = read_response(&mut s).await;
+    let (status, headers, _) = read_response(&mut s).await;
     assert!(status.starts_with("HTTP/1.1 403"), "{status}");
+    assert_eq!(
+        h(&headers, "access-control-allow-origin"),
+        None,
+        "다른 출처는 거절 응답도 읽지 못한다"
+    );
+    proxy.stop();
+}
+
+/// 앱 출처의 요청에는 `*` 대신 그 출처만 허락한다.
+#[tokio::test]
+async fn app_origin_is_reflected() {
+    let mock = spawn_mock(range_handler()).await;
+    let proxy = proxy_for(&mock);
+    let port = proxy.start(HOST).await.unwrap();
+    for origin in ["tauri://localhost", "http://tauri.localhost"] {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        s.write_all(
+            format!(
+                "GET {} HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: {origin}\r\nRange: bytes=0-3\r\n\r\n",
+                tp(port, "/r/a.m4s")
+            )
+            .as_bytes(),
+        )
+        .await
+        .unwrap();
+        let (status, headers, _) = read_response(&mut s).await;
+        assert!(status.starts_with("HTTP/1.1 206"), "{status}");
+        assert_eq!(h(&headers, "access-control-allow-origin"), Some(origin));
+        assert_eq!(h(&headers, "vary"), Some("Origin"));
+    }
     proxy.stop();
 }
 

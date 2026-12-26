@@ -322,7 +322,7 @@ export function openUserPop(panel, anchor, line) {
         }
         break;
       case 'watch': close(); window.dispatchEvent(new CustomEvent('cview:play', { detail: { channelId: ch.channelId } })); break;
-      case 'open': close(); api.openExternal(`https://chzzk.naver.com/${ch.channelId}`).catch((e) => toast(friendlyError(e))); break;
+      case 'open': close(); api.openExternal(`https://chzzk.naver.com/${encodeURIComponent(ch.channelId)}`).catch((e) => toast(friendlyError(e))); break;
       case 'login': close(); if (panel.onLogin) panel.onLogin(); else window.dispatchEvent(new Event('cview:login')); break;
       case 'follow':
       case 'unfollow': {

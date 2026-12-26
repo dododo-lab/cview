@@ -310,12 +310,15 @@ struct Shared {
     pending_pong: Option<oneshot::Sender<()>>,
 }
 
+/// 아직 처리하지 못한 수신 메시지의 상한 — 처리가 밀리면 소켓 읽기를 멈춰 서버가 천천히 보내게 한다(TCP 배압). 버리지 않는다.
+const MESSAGE_QUEUE: usize = 1024;
+
 struct Inner {
     config: WebSocketConfiguration,
     weak_self: Weak<Inner>,
     shared: Mutex<Shared>,
-    msg_tx: mpsc::UnboundedSender<WebSocketMessage>,
-    msg_rx: Mutex<Option<mpsc::UnboundedReceiver<WebSocketMessage>>>,
+    msg_tx: mpsc::Sender<WebSocketMessage>,
+    msg_rx: Mutex<Option<mpsc::Receiver<WebSocketMessage>>>,
     state_tx: mpsc::UnboundedSender<WebSocketState>,
     state_rx: Mutex<Option<mpsc::UnboundedReceiver<WebSocketState>>>,
 }
@@ -348,7 +351,7 @@ impl std::fmt::Debug for WebSocketService {
 
 impl WebSocketService {
     pub fn new(config: WebSocketConfiguration) -> Self {
-        let (msg_tx, msg_rx) = mpsc::unbounded_channel();
+        let (msg_tx, msg_rx) = mpsc::channel(MESSAGE_QUEUE);
         let (state_tx, state_rx) = mpsc::unbounded_channel();
         let scheduled = Self::effective_ping_interval(config.ping_interval, false);
         let inner = Arc::new_cyclic(|weak| Inner {
@@ -388,8 +391,8 @@ impl WebSocketService {
         self.inner.lock().state.clone()
     }
 
-    /// 수신 메시지 스트림. 생성 시점부터 버퍼링되며 한 번만 꺼낼 수 있다.
-    pub fn take_messages(&self) -> Option<mpsc::UnboundedReceiver<WebSocketMessage>> {
+    /// 수신 메시지 스트림. 생성 시점부터 [`MESSAGE_QUEUE`] 개까지 버퍼링되며 한 번만 꺼낼 수 있다.
+    pub fn take_messages(&self) -> Option<mpsc::Receiver<WebSocketMessage>> {
         self.inner
             .msg_rx
             .lock()
@@ -890,22 +893,26 @@ async fn receive_loop(
                         let _ = tx.send(());
                     }
                 }
-                match message {
+                let received = match message {
                     Message::Text(text) => {
                         cview_core::utils::traffic::add_received(text.len());
-                        let _ = inner.msg_tx.send(WebSocketMessage::Text(text));
+                        WebSocketMessage::Text(text)
                     }
                     Message::Binary(data) => {
                         cview_core::utils::traffic::add_received(data.len());
-                        let _ = inner.msg_tx.send(WebSocketMessage::Data(data));
+                        WebSocketMessage::Data(data)
                     }
                     Message::Close(frame) => {
                         inner.handle_server_close(attempt, frame.map(|f| u16::from(f.code)));
                         break;
                     }
                     // Ping 에는 tungstenite 가 자동으로 pong 을 보낸다.
-                    Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
-                }
+                    Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => continue,
+                };
+                // 자리가 날 때까지 기다리는 동안 서비스를 붙들지 않는다 — 놓아 버린 서비스가 이 태스크를 끝낼 수 있게.
+                let queue = inner.msg_tx.clone();
+                drop(inner);
+                let _ = queue.send(received).await;
             }
             Some(Err(error)) => {
                 if !inner.lock().attempt.is_current(attempt) {

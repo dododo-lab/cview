@@ -213,6 +213,25 @@ fn update_endpoint_configuration() {
 }
 
 #[test]
+fn release_builds_ignore_the_runtime_feed() {
+    let other = || Some("https://other.example/releases/latest.json".to_string());
+    let embedded = "https://updates.example.ts.net/releases/latest.json";
+    assert_eq!(runtime_feed_override(other(), true), other());
+    assert_eq!(runtime_feed_override(other(), false), None);
+    let feed = |dev| {
+        update_feed_url(
+            runtime_feed_override(other(), dev).as_deref(),
+            Some(embedded),
+        )
+        .unwrap()
+        .unwrap()
+        .to_string()
+    };
+    assert_eq!(feed(false), embedded);
+    assert_eq!(Some(feed(true)), other());
+}
+
+#[test]
 fn no_public_feed_is_compiled_in() {
     // 공개 피드로 돌아가는 길이 코드에 남지 않았는가 — 안내 문구만 있다.
     assert!(!UPDATES_DISABLED.contains("https://"));
@@ -257,6 +276,27 @@ fn release(tag: &str, body: &str, page: &str) -> GitHubRelease {
         assets: Vec::new(),
         signature: None,
     }
+}
+
+#[test]
+fn unsigned_release_notes_are_dropped() {
+    let page = "https://x.example/p";
+    let signed = |ok: bool| {
+        signed_only(Ok(Some(release("v0.1.103", "노트", page))), |_| ok)
+            .unwrap()
+            .is_some()
+    };
+    assert!(signed(true));
+    assert!(!signed(false));
+    // 실제 검증도 서명 없는 릴리스를 거절한다.
+    let unsigned = Ok(Some(release("v0.1.103", "노트", page)));
+    assert!(
+        signed_only(unsigned, crate::updater::release_is_signed)
+            .unwrap()
+            .is_none()
+    );
+    assert!(signed_only(Ok(None), |_| true).unwrap().is_none());
+    assert!(signed_only(Err(CommandError("x".into())), |_| true).is_err());
 }
 
 #[test]

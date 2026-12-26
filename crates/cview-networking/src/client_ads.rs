@@ -9,6 +9,7 @@
 //! 광고 응답은 암호화·우회 없이 받은 그대로 쓴다. 추적 URL 은 GFP 규칙대로 `encrypted` 토큰을 붙인다.
 
 use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::OnceLock;
 
 use cview_core::error::ApiError;
@@ -18,9 +19,11 @@ use serde::Serialize;
 use serde_json::Value;
 use url::Url;
 
-use crate::client::{ChzzkApiClient, transport_to_api_error};
+use crate::client::{
+    ChzzkApiClient, DEFAULT_BASE_URL, build_url, path_segment, transport_to_api_error,
+};
 use crate::headers;
-use crate::transport::HttpRequest;
+use crate::transport::{HttpRequest, RequestRoute};
 
 /// 네이버 GFP 광고 서버.
 pub const GFP_BASE: &str = "https://nam.veta.naver.com";
@@ -478,31 +481,60 @@ fn install_id() -> &'static str {
 
 /// 광고 쪽(VAST 래퍼·추적) 주소가 공용 인터넷 호스트인가. VAST 는 제3자 광고망이 쓰는 문서라, 그 안의 주소로
 /// 이 PC 의 로컬 서비스(앱 스트림 프록시 등)나 사설망 기기에 요청을 보내지 않는다. 순수 함수.
+///
+/// 이름은 글자만 본다 — 그 이름이 사설 주소로 풀리는지는 연결할 때 광고 전용 리졸버가 본다
+/// ([`crate::transport::RequestRoute`]).
 pub fn is_public_ad_url(url: &Url) -> bool {
-    fn local_v4(v4: std::net::Ipv4Addr) -> bool {
-        let [a, b, ..] = v4.octets();
-        v4.is_loopback()
-            || v4.is_private()
-            || v4.is_link_local()
-            || v4.is_unspecified()
-            || v4.is_broadcast()
-            || (a == 100 && (b & 0xC0) == 64) // 100.64.0.0/10 (CGNAT·Tailscale)
-    }
     match url.host() {
         Some(url::Host::Domain(d)) => {
             let d = d.trim_end_matches('.').to_ascii_lowercase();
             !(d == "localhost" || d.ends_with(".localhost") || d.ends_with(".local"))
         }
-        Some(url::Host::Ipv4(v4)) => !local_v4(v4),
-        Some(url::Host::Ipv6(v6)) => {
-            let seg0 = v6.segments()[0];
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || (seg0 & 0xfe00) == 0xfc00 // 고유 로컬
-                || (seg0 & 0xffc0) == 0xfe80 // 링크 로컬
-                || v6.to_ipv4_mapped().is_some_and(local_v4))
-        }
+        Some(url::Host::Ipv4(v4)) => is_public_ip(v4.into()),
+        Some(url::Host::Ipv6(v6)) => is_public_ip(v6.into()),
         None => false,
+    }
+}
+
+/// 공용 인터넷 주소인가 — 루프백·사설·링크 로컬·CGNAT(Tailscale)·고유 로컬과 문서·시험·멀티캐스트·예약 대역은 아니다.
+/// IPv4 를 품은 IPv6(매핑·호환·NAT64·6to4)는 안쪽 IPv4 로 판정한다. 순수 함수.
+pub fn is_public_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_public_v4(v4),
+        IpAddr::V6(v6) => is_public_v6(v6),
+    }
+}
+
+fn is_public_v4(v4: Ipv4Addr) -> bool {
+    let [a, b, c, _] = v4.octets();
+    !(v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_documentation()
+        || a == 0 // 0.0.0.0/8 — 이 기기
+        || a >= 224 // 멀티캐스트·예약·브로드캐스트
+        || (a == 100 && (b & 0xC0) == 64) // 100.64.0.0/10 (CGNAT·Tailscale)
+        || (a == 192 && b == 0 && c == 0) // 192.0.0.0/24
+        || (a == 198 && (b & 0xFE) == 18)) // 198.18.0.0/15 (시험망)
+}
+
+fn is_public_v6(v6: Ipv6Addr) -> bool {
+    let s = v6.segments();
+    let embedded = |hi: u16, lo: u16| {
+        let ([a, b], [c, d]) = (hi.to_be_bytes(), lo.to_be_bytes());
+        is_public_v4(Ipv4Addr::new(a, b, c, d))
+    };
+    match s {
+        // ::/96(호환 — `::`·`::1` 포함) · ::ffff:0:0/96(매핑) · 64:ff9b::/96(NAT64)
+        [0, 0, 0, 0, 0, 0 | 0xffff, hi, lo] | [0x64, 0xff9b, 0, 0, 0, 0, hi, lo] => {
+            embedded(hi, lo)
+        }
+        // 2002::/16 (6to4)
+        [0x2002, hi, lo, ..] => embedded(hi, lo),
+        // Teredo(2001::/32)·문서(2001:db8::/32)
+        [0x2001, 0 | 0xdb8, ..] => false,
+        // 그 밖은 전역 유니캐스트(2000::/3)만 — 고유 로컬(fc00::/7)·링크 로컬(fe80::/10)·멀티캐스트(ff00::/8)는 여기서 빠진다.
+        [first, ..] => (first & 0xe000) == 0x2000,
     }
 }
 
@@ -511,7 +543,14 @@ impl ChzzkApiClient {
     /// 슬롯([`crate::client::AD_REQUEST_CONCURRENCY`])을 거친다 — 예전엔 광고 요청이 치지직 API 의 초당 10·동시 4 자리를
     /// 나눠 써 팔로잉·채팅 요청을 밀어냈고, 치지직 429 의 멈춤(`pause_for`)에 광고 추적까지 묶였다. 본문은 받는 도중에
     /// [`MAX_AD_BODY`] 로 끊는다(예전엔 다 받은 뒤 검사했다).
-    async fn ad_get(&self, url: Url, with_cookies: bool) -> Result<Vec<u8>, ApiError> {
+    ///
+    /// `route` — 제3자가 정한 주소(VAST·추적)는 연결할 IP 까지 확인하는 광고 전용 연결로 보낸다.
+    async fn ad_get(
+        &self,
+        url: Url,
+        with_cookies: bool,
+        route: RequestRoute,
+    ) -> Result<Vec<u8>, ApiError> {
         let chzzk_api =
             url.host_str().is_some() && url.host_str() == self.inner.base_url.host_str();
         let mut req = HttpRequest::new(HttpMethod::Get, url);
@@ -521,6 +560,7 @@ impl ChzzkApiClient {
         // 기본 전송의 `Accept: application/json` 을 덮는다 — VAST 는 XML 이다.
         req.set_header("Accept", Some("*/*"));
         req.max_body = Some(MAX_AD_BODY);
+        req.route = route;
         if with_cookies && let Some(cookies) = self.auth_cookies().await {
             req.set_header("Cookie", HttpCookie::header_value(&cookies).as_deref());
         }
@@ -546,13 +586,16 @@ impl ChzzkApiClient {
     }
 
     async fn ad_get_json(&self, url: Url, with_cookies: bool) -> Result<Value, ApiError> {
-        let body = self.ad_get(url, with_cookies).await?;
+        let body = self
+            .ad_get(url, with_cookies, RequestRoute::Default)
+            .await?;
         serde_json::from_slice(&body).map_err(|e| ApiError::DecodingFailed(e.to_string()))
     }
 
     async fn chzzk_content(&self, path: &str) -> Result<Value, ApiError> {
-        let url = Url::parse(&format!("https://api.chzzk.naver.com{path}"))
-            .map_err(|e| ApiError::NetworkError(e.to_string()))?;
+        let base =
+            Url::parse(DEFAULT_BASE_URL).map_err(|e| ApiError::NetworkError(e.to_string()))?;
+        let url = build_url(&base, path, None)?;
         let body = self.ad_get_json(url, true).await?;
         body.get("content")
             .filter(|c| !c.is_null())
@@ -586,13 +629,16 @@ impl ChzzkApiClient {
         let ctx = match kind {
             AdContentKind::Live => {
                 let content = self
-                    .chzzk_content(&format!("/service/v3/channels/{id}/live-detail"))
+                    .chzzk_content(&format!(
+                        "/service/v3/channels/{}/live-detail",
+                        path_segment(id)
+                    ))
                     .await?;
                 AdRequestContext::from_live_detail(id, &content)
             }
             AdContentKind::Vod => {
                 let content = self
-                    .chzzk_content(&format!("/service/v3/videos/{id}"))
+                    .chzzk_content(&format!("/service/v3/videos/{}", path_segment(id)))
                     .await?;
                 AdRequestContext::from_video_detail(&content)
             }
@@ -655,13 +701,14 @@ impl ChzzkApiClient {
         Ok(out)
     }
 
-    /// VAST 래퍼·구글 태그를 받는다 — https 만, 1 MiB 이하, XML 본문만.
+    /// VAST 래퍼·구글 태그를 받는다 — https 만(리다이렉트도 https 로만, 최대 3회), 1 MiB 이하, XML 본문만.
+    /// 이름이 사설·로컬 주소로 풀리면 연결하지 않는다.
     pub async fn ad_fetch_vast(&self, url: &str) -> Result<String, ApiError> {
         let url = Url::parse(url).map_err(|e| ApiError::NetworkError(e.to_string()))?;
         if url.scheme() != "https" || !is_public_ad_url(&url) {
             return Err(ApiError::NetworkError("https 광고 주소만 받습니다".into()));
         }
-        let body = self.ad_get(url, false).await?;
+        let body = self.ad_get(url, false, RequestRoute::AdDocument).await?;
         let text = String::from_utf8_lossy(&body).into_owned();
         if !text.trim_start().starts_with('<') {
             return Err(ApiError::DecodingFailed("VAST 응답이 아닙니다".into()));
@@ -669,13 +716,14 @@ impl ChzzkApiClient {
         Ok(text)
     }
 
-    /// 광고 노출·클릭 추적 — 응답은 보지 않는다.
+    /// 광고 노출·클릭 추적 — 응답은 보지 않는다. http 만 받는 추적 서버가 있어 http 도 보내되, 이름이 사설·로컬 주소로
+    /// 풀리면 연결하지 않는다.
     pub async fn ad_ping(&self, url: &str) {
         let Ok(url) = Url::parse(url) else { return };
         if !matches!(url.scheme(), "https" | "http") || !is_public_ad_url(&url) {
             return;
         }
-        if let Err(e) = self.ad_get(url, false).await {
+        if let Err(e) = self.ad_get(url, false, RequestRoute::AdTracking).await {
             tracing::debug!("광고 추적 실패: {e}");
         }
     }
@@ -823,6 +871,59 @@ mod tests {
         assert!(!ok("http://[::ffff:127.0.0.1]/t"));
         assert!(!ok("http://[fd00::1]/t"));
         assert!(!ok("http://printer.local/t"));
+    }
+
+    #[test]
+    fn only_global_addresses_are_public() {
+        let public = |s: &str| is_public_ip(s.parse().unwrap());
+        for ip in [
+            "8.8.8.8",
+            "223.130.200.104",
+            "100.63.255.255",
+            "100.128.0.1",
+            "172.32.0.1",
+            "2606:4700:4700::1111",
+            "::ffff:8.8.8.8",
+            "64:ff9b::808:808", // NAT64 — IPv6 전용 망에서 공용 IPv4 로 가는 길
+        ] {
+            assert!(public(ip), "{ip}");
+        }
+        for ip in [
+            "0.0.0.0",
+            "0.1.2.3",
+            "127.0.0.1",
+            "127.8.8.8",
+            "10.0.0.1",
+            "172.16.0.1",
+            "172.31.255.255",
+            "192.168.0.1",
+            "169.254.169.254",
+            "100.64.0.0",
+            "100.127.255.255",
+            "192.0.0.1",
+            "198.18.0.1",
+            "198.19.255.255",
+            "203.0.113.1",
+            "224.0.0.251",
+            "240.0.0.1",
+            "255.255.255.255",
+            "::",
+            "::1",
+            "::7f00:1",
+            "::ffff:127.0.0.1",
+            "::ffff:192.168.0.1",
+            "64:ff9b::a00:1",
+            "2002:c0a8:1::1",
+            "2001:0:1::1",
+            "2001:db8::1",
+            "fc00::1",
+            "fd7a:115c:a1e0::1", // Tailscale
+            "fe80::1",
+            "fec0::1",
+            "ff02::fb",
+        ] {
+            assert!(!public(ip), "{ip}");
+        }
     }
 
     #[test]

@@ -14,7 +14,9 @@ use cview_core::protocols::{HttpCookie, HttpMethod};
 use serde_json::{Map, Value, json};
 use url::Url;
 
-use crate::client::{ChzzkApiClient, transport_to_api_error};
+use crate::client::{
+    ChzzkApiClient, MAX_API_BODY, build_url, path_segment, transport_to_api_error,
+};
 use crate::headers;
 use crate::transport::HttpRequest;
 
@@ -144,6 +146,7 @@ impl ChzzkApiClient {
         cookies: Option<&[HttpCookie]>,
     ) -> HttpRequest {
         let mut req = HttpRequest::new(method, url);
+        req.max_body = Some(MAX_API_BODY);
         req.set_header("User-Agent", Some(headers::CHROME_USER_AGENT));
         req.set_header("Referer", Some(headers::CHZZK_REFERER));
         req.set_header("Origin", Some(headers::CHZZK_ORIGIN));
@@ -163,8 +166,10 @@ impl ChzzkApiClient {
 
     /// 시청 이벤트용 방송 상태 — 로그인 쿠키를 실어 웹과 같은 `live-status`(v3.1)를 읽는다(캐시 안 함).
     pub async fn live_watch_status(&self, channel_id: &str) -> Result<LiveWatchStatus, ApiError> {
-        let url = Url::parse(&format!("{LIVE_STATUS_BASE}/{channel_id}/live-status"))
-            .map_err(|e| ApiError::NetworkError(e.to_string()))?;
+        let base =
+            Url::parse(LIVE_STATUS_BASE).map_err(|e| ApiError::NetworkError(e.to_string()))?;
+        let path = format!("/{}/live-status", path_segment(channel_id));
+        let url = build_url(&base, &path, None)?;
         let cookies = self.auth_cookies().await;
         let req = self.watch_request(HttpMethod::Get, url, cookies.as_deref());
         let res = self.send(req, None).await.map_err(transport_to_api_error)?;

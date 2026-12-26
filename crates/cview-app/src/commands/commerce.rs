@@ -102,6 +102,16 @@ pub struct DonateOutcome {
     pub balance: Option<i64>,
 }
 
+/// 직접 후원(채팅·영상·미션 제안·미션 참여)은 한 번에 하나 — 단추를 두 번 누르거나 여러 창에서 함께 보내 치즈가 두 번 나가지 않게.
+static DONATING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// 후원을 보낼 자리. 들고 있는 동안(확인부터 결과까지) 다른 후원을 시작하지 못한다 — 기다렸다 보내지 않고 바로 거절한다.
+fn reserve_donation() -> CmdResult<tokio::sync::MutexGuard<'static, ()>> {
+    DONATING
+        .try_lock()
+        .map_err(|_| CommandError("다른 후원을 보내는 중입니다 — 끝난 뒤 다시 해 주세요".into()))
+}
+
 /// 채팅 후원 설정 — 서버가 거절하면(후원을 열지 않은 채널) 꺼진 것으로 보고, 받지 못했으면(시간 초과·서버 오류) 오류를 그대로 돌려준다.
 /// 예전엔 둘 다 '꺼짐'이라, 조회가 한 번 실패하면 "지금 채팅 후원을 받지 않습니다"라고 사실처럼 알리고 다시 묻지도 않았다. 순수 함수.
 fn donation_setting(
@@ -125,7 +135,10 @@ pub async fn donate_cheese(
     replace_prohibited_word: Option<bool>,
 ) -> CmdResult<DonateOutcome> {
     require_login(&services)?;
+    let _sending = reserve_donation()?;
     let api = &services.api;
+    // 확인부터 보내기까지 같은 로그인으로만 — 사이에 계정이 바뀌면 보내지 않는다.
+    let account = api.commerce_account().await;
     // 방송 번호는 화면 값을 믿지 않고 지금 다시 받는다(방송이 바뀌었으면 새 방송으로).
     let (live, setting) = tokio::join!(
         api.live_detail(&channel_id, true),
@@ -152,7 +165,7 @@ pub async fn donate_cheese(
     donation
         .validate(setting.min_amount())
         .map_err(CommandError)?;
-    let sent = api.donate_chat(&donation).await;
+    let sent = api.donate_chat(account, &donation).await;
     if sent.is_ok() {
         tracing::info!(channel = %channel_id, amount, "치즈 후원 보냄");
     }
@@ -285,6 +298,24 @@ fn video_preview(info: DonationVideoInfo) -> VideoPreview {
     }
 }
 
+fn check_video_url(url: &str) -> CmdResult<()> {
+    if is_donation_video_url(url) {
+        return Ok(());
+    }
+    Err(CommandError(
+        "YouTube(watch·youtu.be·shorts) 또는 치지직 클립 주소만 보낼 수 있습니다".into(),
+    ))
+}
+
+/// 재생 구간의 길이(초) — 화면 값이라 서버에 묻기 전에 본다. 시작이 음수이거나 길이를 셀 수 없으면(넘침·끝이 앞섬) 오류. 순수 함수.
+fn video_seconds(start_second: i64, end_second: i64) -> CmdResult<i64> {
+    (start_second >= 0)
+        .then(|| end_second.checked_sub(start_second))
+        .flatten()
+        .filter(|seconds| *seconds > 0)
+        .ok_or_else(|| CommandError("영상 재생 구간이 올바르지 않습니다".into()))
+}
+
 #[tauri::command]
 pub async fn video_donation_lookup(
     services: State<'_, AppServices>,
@@ -292,11 +323,7 @@ pub async fn video_donation_lookup(
     url: String,
 ) -> CmdResult<VideoPreview> {
     require_login(&services)?;
-    if !is_donation_video_url(&url) {
-        return Err(CommandError(
-            "YouTube(watch·youtu.be·shorts) 또는 치지직 클립 주소만 보낼 수 있습니다".into(),
-        ));
-    }
+    check_video_url(&url)?;
     let info = services.api.donation_video_info(&channel_id, &url).await?;
     Ok(video_preview(info))
 }
@@ -316,7 +343,11 @@ pub async fn donate_video(
     replace_prohibited_word: Option<bool>,
 ) -> CmdResult<DonateOutcome> {
     require_login(&services)?;
+    check_video_url(&url)?;
+    let seconds = video_seconds(start_second, end_second)?;
+    let _sending = reserve_donation()?;
     let api = &services.api;
+    let account = api.commerce_account().await;
     let (live_id, setting, info) = tokio::join!(
         open_live_id(api, &channel_id),
         api.video_donation_setting(&channel_id),
@@ -330,7 +361,7 @@ pub async fn donate_video(
         ));
     }
     let info = info?;
-    let Some(amount) = setting.price(end_second - start_second) else {
+    let Some(amount) = setting.price(seconds) else {
         return Err(CommandError(
             "영상 후원 가격을 받지 못했습니다 — 치지직에서 보내 주세요".into(),
         ));
@@ -355,7 +386,7 @@ pub async fn donate_video(
     donation
         .validate(info.duration, setting.max_duration_length)
         .map_err(CommandError)?;
-    let sent = api.donate_video(&donation).await;
+    let sent = api.donate_video(account, &donation).await;
     if sent.is_ok() {
         tracing::info!(channel = %channel_id, amount, "영상 후원 보냄");
     }
@@ -478,7 +509,9 @@ pub async fn donate_mission(
     replace_prohibited_word: Option<bool>,
 ) -> CmdResult<DonateOutcome> {
     require_login(&services)?;
+    let _sending = reserve_donation()?;
     let api = &services.api;
+    let account = api.commerce_account().await;
     let (live_id, setting) = tokio::join!(
         open_live_id(api, &channel_id),
         api.mission_donation_setting(&channel_id),
@@ -500,7 +533,7 @@ pub async fn donate_mission(
         replace_prohibited_word: replace_prohibited_word.unwrap_or(false),
     };
     mission.validate(&setting).map_err(CommandError)?;
-    let sent = api.donate_mission(&mission).await;
+    let sent = api.donate_mission(account, &mission).await;
     if sent.is_ok() {
         tracing::info!(channel = %channel_id, amount, "미션 후원 제안");
     }
@@ -517,7 +550,9 @@ pub async fn join_mission(
     anonymous: bool,
 ) -> CmdResult<DonateOutcome> {
     require_login(&services)?;
+    let _sending = reserve_donation()?;
     let api = &services.api;
+    let account = api.commerce_account().await;
     let (live_id, setting) = tokio::join!(
         open_live_id(api, &channel_id),
         api.mission_donation_setting(&channel_id),
@@ -532,7 +567,7 @@ pub async fn join_mission(
         anonymous,
     };
     join.validate(&setting).map_err(CommandError)?;
-    let sent = api.join_mission(&join).await;
+    let sent = api.join_mission(account, &join).await;
     if sent.is_ok() {
         tracing::info!(channel = %channel_id, amount, "미션 참여");
     }
@@ -578,7 +613,7 @@ pub async fn gift_begin(
 ) -> CmdResult<()> {
     let _start = begin_payment(&app).map_err(CommandError)?;
     // 가격 확인부터 결제 시작까지 같은 로그인으로만 — 사이에 계정이 바뀌면 보내지 않는다.
-    let account = services.api.gift_account().await;
+    let account = services.api.commerce_account().await;
     let channel = &order.channel_id;
     let tiers = gift_panel(services.clone(), channel.clone()).await?;
     if !order.matches_quote(&tiers) {
@@ -675,6 +710,32 @@ mod tests {
     use super::*;
     use cview_core::error::ApiError;
     use cview_networking::commerce::{CODE_PROHIBITED_WORD, MissionUser};
+
+    /// 앞 후원이 끝나기 전의 두 번째 후원은 기다리지 않고 거절된다.
+    #[test]
+    fn donations_are_sent_one_at_a_time() {
+        let first = reserve_donation().unwrap();
+        assert!(reserve_donation().is_err());
+        drop(first);
+        assert!(reserve_donation().is_ok());
+    }
+
+    #[test]
+    fn video_range_is_checked_without_overflow() {
+        assert_eq!(video_seconds(10, 40).unwrap(), 30);
+        for (start, end) in [
+            (-1, 10),
+            (10, 10),
+            (10, 5),
+            (0, i64::MIN),
+            (i64::MIN, i64::MAX),
+            (i64::MAX, i64::MIN),
+        ] {
+            assert!(video_seconds(start, end).is_err(), "{start}..{end}");
+        }
+        assert!(check_video_url("https://youtu.be/xyz123").is_ok());
+        assert!(check_video_url("https://evil.example/v").is_err());
+    }
 
     /// 후원 설정을 못 받은 것은 '꺼짐'이 아니다 — 서버가 거절한 채널만 꺼진 것으로 본다.
     #[test]

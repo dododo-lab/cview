@@ -148,7 +148,15 @@ fn apply_domain_on(
 ) -> CmdResult<()> {
     let s = &services.settings;
     match domain {
-        "player" => s.set_player(patched::<PlayerSettings>(base, || s.player(), patch)?),
+        "player" => {
+            if moves_screenshots_to_network(&patch, &s.player().screenshot_path) {
+                return Err(CommandError(
+                    "네트워크 위치는 스크린샷 폴더로 쓸 수 없습니다 — 이 기기의 폴더를 골라 주세요"
+                        .into(),
+                ));
+            }
+            s.set_player(patched::<PlayerSettings>(base, || s.player(), patch)?);
+        }
         // 고지 동의 기록은 notice_accept 만 바꾼다 — 설정 저장·가져오기가 지우거나 덮어쓰지 않는다.
         "general" => {
             let current = s.general();
@@ -509,17 +517,20 @@ pub fn has_any_domain(map: &serde_json::Map<String, Value>) -> bool {
     DOMAINS.iter().any(|d| map.contains_key(*d))
 }
 
+/// 이 재생 설정이 스크린샷 폴더를 새 네트워크 위치로 바꾸는가. 지금 값 그대로(다른 설정과 함께 온 것)는 바꾸는 것이 아니다. 순수 함수.
+fn moves_screenshots_to_network(player: &Value, current: &str) -> bool {
+    player
+        .get("screenshotPath")
+        .and_then(Value::as_str)
+        .is_some_and(|new| super::content::is_network_path(new) && new.trim() != current.trim())
+}
+
 /// 가져온 설정이 스크린샷 폴더를 새 네트워크 위치로 바꾸려 하면 지금 값을 지키고 참을 돌려준다 — 남이 만든 설정 파일을 붙여 넣기만 해도
 /// 다음 스크린샷 때 Windows 가 그 서버에 로그인 정보를 보내고 스크린샷을 저장했다. 직접 고른 네트워크 폴더(지금 값과 같음)는 그대로 둔다.
 fn keep_local_screenshot_folder(player: &mut Value, current: &str) -> bool {
-    let Some(folder) = player.get_mut("screenshotPath") else {
-        return false;
-    };
-    let foreign = folder
-        .as_str()
-        .is_some_and(|new| super::content::is_network_path(new) && new.trim() != current.trim());
+    let foreign = moves_screenshots_to_network(player, current);
     if foreign {
-        *folder = Value::from(current);
+        player["screenshotPath"] = Value::from(current);
     }
     foreign
 }
@@ -629,6 +640,26 @@ mod tests {
         assert_eq!(take("D:\\shots", home), (false, "D:\\shots".to_string()));
         let mut none = serde_json::json!({ "volume": 3 });
         assert!(!super::keep_local_screenshot_folder(&mut none, home));
+    }
+
+    /// 화면이 보낸 설정(`settings_update`)도 같은 판정을 쓴다.
+    #[test]
+    fn update_does_not_move_screenshots_to_a_network_folder() {
+        let moves = |v: Value| super::moves_screenshots_to_network(&v, "~/Pictures");
+        for evil in [r"\\evil.example\s", "//evil.example/s", r" \\?\UNC\evil\s"] {
+            assert!(
+                moves(serde_json::json!({ "screenshotPath": evil })),
+                "{evil}"
+            );
+        }
+        for fine in ["", "~/Shots", r"D:\shots", r"\\?\C:\shots"] {
+            assert!(
+                !moves(serde_json::json!({ "screenshotPath": fine })),
+                "{fine}"
+            );
+        }
+        assert!(!moves(serde_json::json!({ "volume": 3 })));
+        assert!(!moves(serde_json::json!({ "screenshotPath": null })));
     }
 
     #[test]

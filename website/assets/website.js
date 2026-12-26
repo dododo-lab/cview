@@ -1,4 +1,5 @@
-import { normalizeRelease, mergeReleases, filterReleases, formatDate, formatSize } from './release-data.js';
+// 버전 표시는 HTML 의 website.js 와 함께 올린다 — 캐시에 남은 예전 모듈과 섞이면 페이지가 멈춘다.
+import { normalizeRelease, verifyRelease, mergeReleases, filterReleases, formatDate, formatSize } from './release-data.js?v=20261226-2';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => document.querySelectorAll(selector);
@@ -179,7 +180,7 @@ function setupCommands() {
     event.preventDefault();
   });
   commands.forEach(button => button.addEventListener('click', () => {
-    const preview = $(`[data-preview="${button.dataset.command}"]`);
+    const preview = $(`[data-preview="${CSS.escape(button.dataset.command)}"]`);
     if (!preview) return;
     preview.click();
     show(false);
@@ -232,7 +233,22 @@ function announce(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
 }
 
-function checksum(asset) {
+const TRUST_NOTES = {
+  verified: '이 배포 정보는 CView 배포 키의 서명과 일치합니다.',
+  unsigned: '이 릴리스의 배포 정보에는 서명이 없습니다.',
+  unsupported: '이 브라우저에서는 배포 서명을 확인할 수 없습니다.',
+  'unknown-key': '배포 서명의 키를 알 수 없어 확인하지 못했습니다.',
+};
+
+// 서명이 틀린 배포 정보로는 다운로드 버튼을 만들지 않는다.
+async function readRelease(raw) {
+  const release = normalizeRelease(raw);
+  const trust = await verifyRelease(raw);
+  if (trust === 'invalid') throw new Error('배포 정보의 서명이 올바르지 않습니다.');
+  return { ...release, trust };
+}
+
+function checksum(asset, trust) {
   const details = make('details', 'checksum');
   details.append(make('summary', '', 'SHA-256 체크섬 확인'));
   if (!asset.sha256) {
@@ -252,7 +268,7 @@ function checksum(asset) {
       announce('복사할 수 없습니다. 체크섬을 직접 선택해 복사해주세요.');
     }
   });
-  details.append(copy);
+  details.append(copy, make('p', '', `${TRUST_NOTES[trust]} 이 페이지와 체크섬은 같은 서버에서 제공됩니다. 별도로 확인하려면 GitHub 릴리스의 SHA-256과 비교하세요.`));
   return details;
 }
 
@@ -276,7 +292,7 @@ function renderDownloadCards(release) {
     download.download = asset.name;
     download.append(document.createTextNode(`${platform.os} ${platform.arch} 다운로드`), icon('download'));
     card.append(badge, os, make('h3', '', platform.title), make('p', 'arch-name', platform.subtitle),
-      make('p', 'card-requirements', platform.requirement), meta, download, checksum(asset));
+      make('p', 'card-requirements', platform.requirement), meta, download, checksum(asset, release.trust));
     fragment.append(card);
   }
   container.replaceChildren(fragment);
@@ -332,7 +348,8 @@ let latestFailed = false;
 function renderHistory() {
   const container = $('#history-list');
   if (!container) return;
-  const filtered = filterReleases(mergeReleases(latest, catalog), $('#history-query').value);
+  const releases = mergeReleases(latest, catalog);
+  const filtered = filterReleases(releases, $('#history-query').value);
   const visible = filtered.slice(0, visibleHistory);
   const fragment = document.createDocumentFragment();
   for (const release of visible) {
@@ -360,8 +377,9 @@ function renderHistory() {
     fragment.append(row);
   }
   container.replaceChildren(fragment);
-  $('#history-empty').hidden = filtered.length > 0;
-  $('#history-count').textContent = `${filtered.length}개 릴리스 중 ${visible.length}개 표시`;
+  // 불러온 기록이 없으면 '검색 결과 없음'이 아니다 — 위의 상태 문구만 남긴다.
+  $('#history-empty').hidden = filtered.length > 0 || !releases.length;
+  $('#history-count').textContent = releases.length ? `${filtered.length}개 릴리스 중 ${visible.length}개 표시` : '';
   $('#history-more').hidden = visible.length >= filtered.length;
 }
 
@@ -371,6 +389,7 @@ function showDownloadFailure() {
   status.replaceChildren(document.createTextNode('배포 정보를 불러오지 못했습니다. 잠시 후 새로고침하거나 '));
   const fallback = make('a', '', 'GitHub 최신 릴리스');
   fallback.href = 'https://github.com/dododo-lab/cview/releases/latest';
+  fallback.rel = 'noopener noreferrer';
   status.append(fallback, document.createTextNode('에서 설치 파일을 확인하세요.'));
   $('#download-cards').replaceChildren();
   $('#download-cards').classList.remove('loading-cards');
@@ -386,7 +405,7 @@ function showDownloadFailure() {
 
 async function startReleases() {
   const downloadsPage = Boolean($('#download-cards'));
-  const latestTask = loadJSON('/releases/latest.json').then(normalizeRelease).then(release => {
+  const latestTask = loadJSON('/releases/latest.json').then(readRelease).then(release => {
     latest = release;
     renderRelease(release, true);
     renderHistory();
@@ -400,17 +419,16 @@ async function startReleases() {
     await latestTask;
     return;
   }
-  const catalogTask = loadJSON('/release-catalog.json').then(raw => {
+  const catalogTask = loadJSON('/release-catalog.json').then(async raw => {
     if (!Array.isArray(raw)) throw new Error('릴리스 목록 형식이 올바르지 않습니다.');
-    catalog = raw.flatMap(value => {
-      try { return [normalizeRelease(value)]; } catch { return []; }
-    });
+    const checked = await Promise.allSettled(raw.map(readRelease));
+    catalog = checked.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []));
     if (!catalog.length && raw.length) throw new Error('사용할 수 있는 릴리스 기록이 없습니다.');
     $('#catalog-status').hidden = true;
     if (latestFailed && catalog.length) renderRelease(mergeReleases(null, catalog)[0], false);
     renderHistory();
   }).catch(() => {
-    $('#catalog-status').textContent = '이전 버전 목록을 불러오지 못했습니다. 확인된 최신 버전만 표시합니다. GitHub에서도 릴리스 기록을 볼 수 있습니다.';
+    $('#catalog-status').textContent = '이전 버전 목록을 불러오지 못했습니다. 잠시 후 새로고침하거나 GitHub에서 릴리스 기록을 확인하세요.';
     $('#catalog-status').classList.add('error');
     renderHistory();
   });

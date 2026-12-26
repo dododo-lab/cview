@@ -327,11 +327,54 @@ fn network_paths_are_told_apart_without_touching_the_disk() {
     ] {
         assert!(!is_network_path(path), "{path}");
     }
+    // 설정에 남아 있던 네트워크 폴더로는 저장하지 않는다.
+    let home = Path::new("/Users/me");
+    for path in [r"\\evil.example\s", "//evil.example/s", r"  \\?\UNC\evil\s"] {
+        assert!(configured_save_dir(path, home).is_err(), "{path}");
+    }
+    assert_eq!(
+        configured_save_dir("~/Shots", home).unwrap(),
+        home.join("Shots")
+    );
     let root = Path::new("/Users/me/Movies/CView");
     assert!(is_inside(&root.join("a.mp4"), root));
     assert!(!is_inside(&root.join("../secret.txt"), root));
     assert!(!is_inside(Path::new("/Users/me/Movies/CViewX/a.mp4"), root));
     assert!(!is_inside(Path::new("/a"), Path::new("")));
+}
+
+#[test]
+fn local_paths_must_resolve_inside_the_app_folders() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("CView");
+    let outside = dir.path().join("other");
+    std::fs::create_dir_all(root.join("sub")).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(root.join("sub/a.mp4"), b"x").unwrap();
+    std::fs::write(outside.join("secret.txt"), b"x").unwrap();
+    let roots = [dir.path().join("missing"), root.clone()];
+    let inside = |p: &Path| resolves_inside(p, &roots).unwrap();
+    assert!(inside(&root), "폴더 열기");
+    assert!(inside(&root.join("sub/a.mp4")));
+    assert!(inside(&root.join("sub/../sub/a.mp4")));
+    assert!(!inside(&outside.join("secret.txt")));
+    assert!(!inside(&root.join("../other/secret.txt")));
+    assert!(!inside(dir.path()), "윗 폴더");
+    let missing = resolves_inside(&root.join("none.mp4"), &roots).unwrap_err();
+    assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
+    // 상대 경로나 빈 값인 폴더는 아무것도 허락하지 않는다.
+    let loose = [PathBuf::new(), PathBuf::from(".")];
+    assert!(!resolves_inside(&root, &loose).unwrap());
+    #[cfg(unix)]
+    {
+        let link = root.join("link.txt");
+        std::os::unix::fs::symlink(outside.join("secret.txt"), &link).unwrap();
+        assert!(!inside(&link), "폴더 밖을 가리키는 심볼릭 링크");
+        // 저장 폴더 자체가 링크여도(다른 디스크로 옮긴 경우) 그 안의 파일은 열린다.
+        let moved = dir.path().join("moved");
+        std::os::unix::fs::symlink(&root, &moved).unwrap();
+        assert!(resolves_inside(&moved.join("sub/a.mp4"), std::slice::from_ref(&moved)).unwrap());
+    }
 }
 
 #[test]

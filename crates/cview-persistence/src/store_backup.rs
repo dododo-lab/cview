@@ -194,6 +194,8 @@ impl StoreBackup {
         ));
         let result = (|| -> std::io::Result<BackupEntry> {
             std::fs::create_dir_all(&staging)?;
+            crate::json::restrict_to_owner(&self.directory, true);
+            crate::json::restrict_to_owner(&staging, true);
             let dir = store_dir(&self.store_path);
             for (name, _) in &sources {
                 (self.copy_item)(&dir.join(name), &staging.join(name))?;
@@ -270,6 +272,8 @@ impl StoreBackup {
         ));
         let result = (|| -> std::io::Result<BackupEntry> {
             std::fs::create_dir_all(&staging)?;
+            crate::json::restrict_to_owner(&self.directory, true);
+            crate::json::restrict_to_owner(&staging, true);
             let dst_store = staging.join(&store_name);
             {
                 let mut dst =
@@ -461,7 +465,7 @@ impl StoreBackup {
     /// 경로 구분자가 든 이름은 받지 않는다.
     fn is_completed_name(&self, name: &str) -> bool {
         name.starts_with(&format!("{}-", self.stem()))
-            && !name.contains('/')
+            && !name.contains(['/', '\\'])
             && !name.contains("..")
     }
 

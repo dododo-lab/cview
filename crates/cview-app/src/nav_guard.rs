@@ -15,16 +15,33 @@ use tauri::plugin::{Builder, TauriPlugin};
 use url::Url;
 
 /// 바깥 사이트를 오가는 창 — 앱 화면이 아니다.
-const EXTERNAL_WINDOWS: [&str; 2] = [crate::login::LOGIN_WINDOW, crate::payment::PAYMENT_WINDOW];
+pub(crate) const EXTERNAL_WINDOWS: &[&str] = &[
+    crate::login::LOGIN_WINDOW,
+    #[cfg(feature = "commerce")]
+    crate::payment::PAYMENT_WINDOW,
+];
 
 /// 네이버 계열 — 클립 임베드와 그 안의 프레임.
 const EMBED_DOMAINS: [&str; 3] = ["naver.com", "naver.net", "pstatic.net"];
 
-fn in_domain(host: &str, domain: &str) -> bool {
+pub(crate) fn in_domain(host: &str, domain: &str) -> bool {
     host == domain
         || host
             .strip_suffix(domain)
             .is_some_and(|head| head.ends_with('.'))
+}
+
+/// 로그인·결제 창이 열어도 되는 바깥 페이지인가 — https 와 빈 문서만. 이 기기를 가리키는 이름(`localhost`·`*.localhost` — Windows 의
+/// 앱 화면·IPC·이미지 주소)은 https 라도 열지 않는다. 순수 함수.
+pub(crate) fn external_page_allowed(url: &Url) -> bool {
+    match url.scheme() {
+        "about" => true,
+        "https" => url.host_str().is_some_and(|host| {
+            let host = host.trim_end_matches('.');
+            !host.is_empty() && !in_domain(host, "localhost")
+        }),
+        _ => false,
+    }
 }
 
 /// 앱 안쪽 스킴의 주소인가 — Windows 는 `http://<스킴>.localhost` 꼴이다.
@@ -48,7 +65,11 @@ pub fn allows(label: &str, url: &Url, dev: bool) -> bool {
     if is_internal_resource(url) {
         return false;
     }
-    if EXTERNAL_WINDOWS.contains(&label) || is_app_page(url, dev) || url.scheme() == "about" {
+    if EXTERNAL_WINDOWS.contains(&label) {
+        // 창마다의 규칙(https 만 등)은 그 창이 따로 본다 — 여기서는 앱 화면이 뜨는 것만 막는다.
+        return !is_app_page(url, false);
+    }
+    if is_app_page(url, dev) || url.scheme() == "about" {
         return true;
     }
     url.scheme() == "https"
@@ -119,11 +140,48 @@ mod tests {
     }
 
     #[test]
+    fn external_pages_are_https_and_never_this_device() {
+        let ok = |url: &str| external_page_allowed(&Url::parse(url).unwrap());
+        assert!(ok("https://nid.naver.com/nidlogin.login"));
+        assert!(ok("https://card.example/auth"));
+        assert!(ok("about:blank"));
+        for url in [
+            "http://nid.naver.com/",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "blob:https://nid.naver.com/x",
+            "ms-settings:x",
+            "tauri://localhost/index.html",
+            "https://tauri.localhost/index.html",
+            "https://ipc.localhost/x",
+            "https://cvimg.localhost/x",
+            "https://tauri.localhost./index.html",
+            "https://localhost/",
+        ] {
+            assert!(!ok(url), "{url}");
+        }
+        for label in EXTERNAL_WINDOWS {
+            for url in ["tauri://localhost/index.html", "https://tauri.localhost/"] {
+                assert!(
+                    !allows(label, &Url::parse(url).unwrap(), true),
+                    "{label} {url}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn login_and_payment_windows_browse_but_never_open_internal_documents() {
         for label in EXTERNAL_WINDOWS {
             assert!(ok(label, "https://nid.naver.com/nidlogin.login"));
             assert!(ok(label, "https://card.example/auth"));
         }
+        // 결제 창이 없는 외부 배포판에서는 그 라벨도 앱 창과 같은 규칙이다.
+        assert_eq!(
+            ok("payment", "https://card.example/auth"),
+            cfg!(feature = "commerce")
+        );
         for label in ["main", "login", "payment", "chat"] {
             for url in [
                 "cvimg://localhost/static%2Fhttps%3A%2F%2Fx.pstatic.net%2Fa.svg",

@@ -49,17 +49,19 @@ impl PaymentKind {
     }
 }
 
-/// 가짜 opener — 결제 완료 메시지와 창 닫기를 신호 주소로 바꾼다. 맨 위 창에서만.
+/// 가짜 opener — 결제 완료 메시지와 창 닫기를 신호 주소로 바꾼다. 맨 위 창에서만. 완료는 네이버 페이지에서만 받는다(카드사 등
+/// 다른 사이트가 결제가 끝난 것처럼 알리지 못하게 — 신호 주소로 직접 가는 것은 Rust 가 [`is_naver_page`] 로 막는다).
 const OPENER_SHIM: &str = r#"(function () {
   try {
     if (window.top !== window) return;
     var signal = function (what) { try { window.location.href = 'cview-payment://' + what; } catch (e) {} };
+    var naver = location.protocol === 'https:' && /(^|\.)naver\.com$/i.test(location.hostname);
     var shim = {
       closed: false,
       focus: function () {},
       location: {},
       postMessage: function (data) {
-        try { if (data && data.paymentStatus === 'COMPLETE') signal('complete'); } catch (e) {}
+        try { if (naver && data && data.paymentStatus === 'COMPLETE') signal('complete'); } catch (e) {}
       }
     };
     if (!window.opener) {
@@ -77,9 +79,17 @@ pub fn parse_signal(url: &Url) -> Option<bool> {
     Some(url.host_str() == Some("complete"))
 }
 
-/// 결제 창 안에서 열어도 되는 주소인가 — https(또는 신호)만. 순수 함수.
+/// 결제 완료를 알릴 수 있는 페이지인가 — https 네이버만. 순수 함수.
+fn is_naver_page(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|host| crate::nav_guard::in_domain(host, "naver.com"))
+}
+
+/// 결제 창 안에서 열어도 되는 주소인가 — https 만, 이 기기를 가리키는 이름(`*.localhost`)은 빼고. 순수 함수.
 pub fn allowed_in_payment_window(url: &Url) -> bool {
-    url.scheme() == "https" || url.scheme() == "about"
+    crate::nav_guard::external_page_allowed(url)
 }
 
 /// 결제 시작은 한 번에 하나 — 구독·선물·충전이 함께 쓴다.
@@ -127,6 +137,9 @@ pub fn open_payment_window<R: Runtime>(
     let completed = Arc::new(AtomicBool::new(false));
     let nav_completed = completed.clone();
     let nav_app = app.clone();
+    // 지금 떠 있는 페이지가 네이버인가 — 이동 콜백은 어느 페이지가 불렀는지 알려 주지 않아 페이지가 바뀔 때 적어 둔다.
+    let on_naver = Arc::new(AtomicBool::new(is_naver_page(&url)));
+    let page_naver = on_naver.clone();
     let window = WebviewWindowBuilder::new(app, PAYMENT_WINDOW, WebviewUrl::External(url))
         .title(kind.title())
         .inner_size(770.0, 790.0)
@@ -135,6 +148,10 @@ pub fn open_payment_window<R: Runtime>(
         .initialization_script(OPENER_SHIM)
         .on_navigation(move |url| {
             if let Some(done) = parse_signal(url) {
+                if done && !on_naver.load(Ordering::SeqCst) {
+                    tracing::warn!("네이버가 아닌 페이지의 결제 완료 신호를 무시했습니다");
+                    return false;
+                }
                 if done {
                     nav_completed.store(true, Ordering::SeqCst);
                 }
@@ -149,9 +166,12 @@ pub fn open_payment_window<R: Runtime>(
             }
             allowed_in_payment_window(url)
         })
-        // 카드사 인증 같은 하위 팝업 — https 만 기본 방식(opener 유지)으로 연다.
+        .on_page_load(move |_, payload| {
+            page_naver.store(is_naver_page(payload.url()), Ordering::SeqCst);
+        })
+        // 카드사 인증 같은 하위 팝업 — 결제 창과 같은 규칙의 https 만 기본 방식(opener 유지)으로 연다.
         .on_new_window(|url, _features| {
-            if url.scheme() == "https" {
+            if url.scheme() == "https" && allowed_in_payment_window(&url) {
                 NewWindowResponse::Allow
             } else {
                 NewWindowResponse::Deny
@@ -217,6 +237,27 @@ mod tests {
         assert!(!allowed_in_payment_window(
             &Url::parse("file:///etc/passwd").unwrap()
         ));
+        for host in ["cvimg", "ipc", "tauri"] {
+            let url = Url::parse(&format!("https://{host}.localhost/x")).unwrap();
+            assert!(!allowed_in_payment_window(&url), "{url}");
+        }
+    }
+
+    #[test]
+    fn only_naver_pages_report_completion() {
+        let naver = |s: &str| is_naver_page(&Url::parse(s).unwrap());
+        assert!(naver("https://pay.naver.com/done"));
+        assert!(naver("https://naver.com/"));
+        for url in [
+            "http://pay.naver.com/done",
+            "https://card.example/done",
+            "https://evilnaver.com/",
+            "https://naver.com.evil.example/",
+            "about:blank",
+        ] {
+            assert!(!naver(url), "{url}");
+        }
+        assert!(OPENER_SHIM.contains("if (naver && data"));
     }
 
     #[test]

@@ -15,6 +15,12 @@ path = "src/lib.rs"
 name = "cview-app"
 path = "src/main.rs"
 
+[features]
+default = []
+# 치즈 후원·구독·결제 창(내부판). 끄면 그 명령과 결제 창 코드가 들어가지 않고 외부 배포판으로 빌드된다.
+# 공개판 스크립트(build-public-edition.sh·export-public-github.py)는 위 default 줄을 `default = []` 로 바꾼다.
+commerce = []
+
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
 

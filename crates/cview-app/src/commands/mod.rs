@@ -8,6 +8,7 @@ pub mod ads;
 pub mod auth;
 pub mod chat;
 pub mod chat_avatar;
+#[cfg(feature = "commerce")]
 pub mod commerce;
 pub mod content;
 pub mod download;

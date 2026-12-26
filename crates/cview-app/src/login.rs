@@ -16,7 +16,7 @@ use std::time::Duration;
 use cview_auth::login_flow::NavigationDecision;
 use cview_auth::{LoginAction, UnifiedLoginFlow};
 use cview_networking::headers::CHROME_USER_AGENT;
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -84,13 +84,16 @@ pub fn open_login_window<R: Runtime>(
             .unwrap_or_else(|e| e.into_inner())
             .on_navigation(url, &[]);
         match decision {
-            NavigationDecision::Allow => true,
+            // redirect URI 는 위에서 가로챘다 — 나머지는 https 페이지만(http 로 내려가거나 파일·앱 스킴을 열지 않는다).
+            NavigationDecision::Allow => crate::nav_guard::external_page_allowed(url),
             NavigationDecision::Cancel(action) => {
                 let _ = nav_tx.send(LoginSignal::Intercepted(action));
                 false
             }
         }
     })
+    // 로그인에 팝업은 필요 없다 — 새 창은 위 이동 규칙을 받지 않으므로 열지 않는다.
+    .on_new_window(|_, _| NewWindowResponse::Deny)
     .on_page_load(move |_, payload| {
         if payload.event() == PageLoadEvent::Finished {
             let _ = load_tx.send(LoginSignal::PageLoaded);

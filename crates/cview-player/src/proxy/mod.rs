@@ -696,10 +696,7 @@ impl LocalStreamProxy {
                     .get(http::header::CONTENT_RANGE)
                     .and_then(|v| v.to_str().ok())
                     .map(str::to_string);
-                let body = resp.bytes().await.ok().map(|b| b.to_vec());
-                if let Some(b) = &body {
-                    cview_core::utils::traffic::add_received(b.len());
-                }
+                let body = read_capped(resp, timeshift::MAX_TEE_RESERVE).await;
                 (
                     body,
                     UpstreamFetchResponse {
@@ -712,6 +709,22 @@ impl LocalStreamProxy {
             Err(_) => (None, failed),
         }
     }
+}
+
+/// 응답 본문을 `max` 바이트까지만 받는다 — 넘거나(알린 길이든 받은 양이든) 받다 끊기면 `None`.
+async fn read_capped(mut resp: reqwest::Response, max: usize) -> Option<Vec<u8>> {
+    if resp.content_length().is_some_and(|len| len > max as u64) {
+        return None;
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await.ok()? {
+        cview_core::utils::traffic::add_received(chunk.len());
+        if chunk.len() > max - body.len() {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Some(body)
 }
 
 #[cfg(test)]

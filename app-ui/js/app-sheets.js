@@ -100,6 +100,9 @@ const ABOUT_MENU = [
   ['notice', '이용 고지'],
 ];
 
+/** 시트가 아직 열려 있는가 — 닫히며 사라지는 동안(.leaving)은 화면에 남아 있어도 닫힌 것이다. */
+const isOpen = (scrim) => scrim.isConnected && !scrim.classList.contains('leaving');
+
 /** 업데이트 시트의 공용 부분 — 단추 갈아 끼우기와 설치(진행 막대 · 실패하면 직접 설치·다시 시도). */
 function updateSheet(scrim, target) {
   const body = scrim.querySelector('.update-body');
@@ -114,9 +117,16 @@ function updateSheet(scrim, target) {
     syncCloseButton(actions);
     if (hadFocus) (actions.querySelector('[data-update]:not([disabled])') || scrim.querySelector('.sheet'))?.focus({ preventScroll: true });
   };
+  // 확인 창을 띄운 때부터 설치가 끝날 때까지 하나만 — 단추를 빠르게 두 번 누르면 확인 창이 겹치고 진행 막대가 둘 생겼다.
+  let busy = false;
   const install = async (direct = false) => {
+    if (busy) return;
+    busy = true;
+    try { await runInstall(direct); } finally { busy = false; }
+  };
+  const runInstall = async (direct) => {
     const go = await confirmInstall();
-    if (!go || !scrim.isConnected) return;
+    if (!go || !isOpen(scrim)) return;
     // 누른 단추를 끄면 초점이 body 로 떨어진다 — 시트로 옮겨 둔다(Esc·Tab 이 계속 듣게).
     if (actions.contains(document.activeElement)) scrim.querySelector('.sheet')?.focus({ preventScroll: true });
     actions.querySelectorAll('[data-update]').forEach((b) => { b.disabled = true; });
@@ -146,7 +156,7 @@ function updateSheet(scrim, target) {
     else if (b.dataset.update === 'page') api.openExternal(u.url).catch((er) => toast(friendlyError(er)));
     else if (b.dataset.update === 'download') openDownload(u).catch((er) => toast(friendlyError(er)));
   });
-  return { body, actions, setButtons, install };
+  return { body, actions, setButtons, install, isBusy: () => busy };
 }
 
 /** 앱 메뉴 "업데이트 확인…" — 시트를 먼저 띄우고 결과로 채운다. 새 버전이면 "업데이트 설치" 로 받아 바꾸고 다시 연다. */
@@ -188,21 +198,24 @@ const LAUNCH_SECONDS = 5;
  */
 export function showLaunchUpdate(u, { onStart = () => {} } = {}) {
   const scrim = showSheet(`<div class="update-sheet"><h2>업데이트 설치</h2><div class="update-body"><p class="update-summary is-new">새 버전 ${esc(u.latest)} 설치 준비가 끝났습니다</p><p class="muted small">잠시 뒤 설치하고 CView를 다시 엽니다. 이 동작은 설정 › 정보에서 끌 수 있습니다.</p></div></div>`);
-  const { actions, setButtons, install } = updateSheet(scrim, () => u);
+  const { actions, setButtons, install, isBusy } = updateSheet(scrim, () => u);
   const close = actions.querySelector('[data-close]');
   close.textContent = '나중에';
   let left = LAUNCH_SECONDS;
   setButtons(`<button class="btn primary" data-launch data-update="launch">지금 설치 <span aria-hidden="true">(${left})</span></button>`);
   let timer = 0;
+  // 확인 창에서 취소하면 시트가 그대로 남는다 — '지금 설치'를 다시 누를 수 있게 세던 것(timer)이 아니라 설치 중인지로 가른다.
   const start = () => {
     clearInterval(timer);
-    timer = 0;
+    if (isBusy() || !isOpen(scrim)) return;
+    actions.querySelector('[data-launch] span')?.remove();
     close.textContent = '닫기';
     onStart();
     install();
   };
   timer = setInterval(() => {
-    if (!scrim.isConnected) { clearInterval(timer); return; }
+    // Esc·바깥 누름으로 닫는 중에도 멈춘다 — 사라지는 사이에 다 세면 닫은 시트가 설치를 시작했다.
+    if (!isOpen(scrim)) { clearInterval(timer); return; }
     if (isPlayingNow()) { clearInterval(timer); close.click(); return; }
     left -= 1;
     if (left <= 0) { start(); return; }
@@ -210,7 +223,7 @@ export function showLaunchUpdate(u, { onStart = () => {} } = {}) {
     if (count) count.textContent = `(${left})`;
   }, 1000);
   scrim.addEventListener('click', (e) => {
-    if (e.target.closest('[data-launch]') && timer) start();
-    else if (e.target.closest('[data-close]')) clearInterval(timer);
+    if (e.target.closest('[data-launch]')) start();
+    else if (!isOpen(scrim) || e.target.closest('[data-close]')) clearInterval(timer);
   });
 }

@@ -114,8 +114,9 @@ pub fn parse_timeshift_path(path: &str) -> Option<TimeshiftRequest> {
     })
 }
 
-/// 응답 머리의 길이만 믿고 미리 잡는 상한 — 터무니없는 `Content-Length` 로 메모리를 잡지 않게.
-const MAX_TEE_RESERVE: usize = 64 * 1024 * 1024;
+/// 조각 하나를 메모리에 담는 상한 — 터무니없는 `Content-Length` 를 믿고 미리 잡지 않고, 끝나지 않는 본문도 여기서 그친다.
+/// 1080p60 조각도 몇 MB 다.
+pub(super) const MAX_TEE_RESERVE: usize = 64 * 1024 * 1024;
 
 /// hls.js 가 받는 세그먼트 하나의 복사본. 온전히 받은 200 응답만 기록한다.
 pub struct TimeshiftTee {
@@ -150,9 +151,15 @@ impl TimeshiftTee {
     }
 
     pub fn append(&mut self, data: &[u8]) {
-        if !self.finished {
-            self.buffer.extend_from_slice(data);
+        if self.finished {
+            return;
         }
+        if self.buffer.len().saturating_add(data.len()) > MAX_TEE_RESERVE {
+            tracing::warn!("타임시프트 조각이 상한을 넘어 기록하지 않습니다");
+            self.abandon();
+            return;
+        }
+        self.buffer.extend_from_slice(data);
     }
 
     /// 전송 종료 — 본문이 있고 길이가 맞을 때만 기록, 아니면 비운다.
@@ -180,7 +187,8 @@ impl TimeshiftTee {
             return;
         }
         self.finished = true;
-        self.buffer.clear();
+        // 비우기만 하면 잡아 둔 용량이 전송이 끝날 때까지 남는다.
+        self.buffer = Vec::new();
         self.backend.abandon(&self.destination);
     }
 }
@@ -259,6 +267,28 @@ mod tests {
         let mut unknown = new_tee();
         unknown.note_response(200, -1);
         assert_eq!(unknown.buffer.capacity(), 0);
+    }
+
+    /// 길이를 알리지 않은 끝없는 본문은 상한에서 버리고 메모리를 놓는다.
+    #[test]
+    fn tee_gives_up_past_the_size_limit() {
+        let rec = Arc::new(Recorder::default());
+        let mut tee = TimeshiftTee::new(
+            rec.clone(),
+            TeeDestination::Slot(TeeTarget::Segment { seq: 1 }),
+        );
+        tee.note_response(200, -1);
+        let chunk = vec![0u8; MAX_TEE_RESERVE / 4];
+        for _ in 0..4 {
+            tee.append(&chunk);
+        }
+        assert_eq!(tee.buffer.len(), MAX_TEE_RESERVE);
+        tee.append(b"x");
+        assert_eq!(tee.buffer.capacity(), 0);
+        tee.append(b"x");
+        tee.finish(true);
+        drop(tee);
+        assert_eq!(*rec.log.lock().unwrap(), vec!["abandon"]);
     }
 
     #[derive(Default)]
